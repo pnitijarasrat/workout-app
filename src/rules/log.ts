@@ -59,7 +59,7 @@ export type SavedData = {
   /** Every stay in a time zone, in order. */
   timeZones: SavedTimeZone[]
   exports: SavedExports
-  /** Whether the first-run setup was confirmed on this phone, or replaced by an import. */
+  /** Whether the first run ended on this phone, by confirming its screen or by an import. */
   firstRunDone: boolean
 }
 

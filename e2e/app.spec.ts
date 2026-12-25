@@ -359,6 +359,36 @@ test.describe('with older data', () => {
     await expect(page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')).toHaveCount(3)
     await expect(setBox(page, 'Goblet squat', 1)).toBeChecked()
   })
+
+  test('an app used before there was a first run skips it, even with nothing logged', async ({ page }) => {
+    await page.goto('./')
+    await page.getByRole('button', { name: 'Start' }).click()
+    await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+    // What an older version leaves behind: the time zone, but no word of a first run.
+    const forgetFirstRun = () =>
+      page.evaluate(
+        () =>
+          new Promise<boolean>((resolve, reject) => {
+            const request = indexedDB.open('workout-app')
+            request.onerror = () => reject(request.error)
+            request.onsuccess = () => {
+              const db = request.result
+              const tx = db.transaction('appState', 'readwrite')
+              const timeZones = tx.objectStore('appState').get('timeZones')
+              tx.objectStore('appState').delete('firstRunDone')
+              tx.oncomplete = () => {
+                db.close()
+                resolve(timeZones.result !== undefined)
+              }
+              tx.onabort = () => reject(tx.error)
+            }
+          }),
+      )
+    await expect.poll(forgetFirstRun).toBe(true)
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+  })
 })
 
 /** Saves workouts, two days apart, that each did these exercises for the same reps on 3 sets. The last was B, two days before now. */

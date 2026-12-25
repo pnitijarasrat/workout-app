@@ -101,7 +101,7 @@ test('an empty app can be exported and imported too', () => {
   expect(restoreBackup(read(exportText(noData)), null)).toEqual({
     ...noData,
     exports: { lastExportAt: exportedAt.getTime(), nudgeHiddenAt: null },
-    // An import takes the place of the setup.
+    // An import takes the place of the first run.
     firstRunDone: true,
   })
 })

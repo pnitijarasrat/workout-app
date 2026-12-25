@@ -49,7 +49,7 @@ installedTest.describe('once installed', () => {
     await expect(page.getByText('Next: Workout A tomorrow')).toBeVisible()
     await expect(start(page)).toBeHidden()
 
-    // Erasing starts the data over, not the setup.
+    // Erasing starts the data over, not the first run.
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('button', { name: 'Erase all data' }).click()
     await page.getByRole('button', { name: 'Erase', exact: true }).click()
