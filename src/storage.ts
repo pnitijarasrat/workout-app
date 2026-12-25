@@ -5,8 +5,10 @@ import {
   type SavedAnswer,
   type SavedData,
   type SavedPlanChange,
+  type SavedReminder,
   type SavedRest,
   type SavedSet,
+  type SavedTick,
   type SavedWorkout,
   type Settings,
 } from './rules'
@@ -16,13 +18,24 @@ interface Schema extends DBSchema {
   sets: { key: [string, string, number]; value: SavedSet }
   planChanges: { key: [string, string, number]; value: SavedPlanChange }
   answers: { key: [string, string, string]; value: SavedAnswer }
+  reminders: { key: [string, string]; value: SavedReminder }
+  ticks: { key: [string, string, number]; value: SavedTick }
   /** One record, under the key 'settings'. */
   settings: { key: 'settings'; value: Settings }
   /** Of this moment only, so never part of a backup. */
   appState: { key: 'rest'; value: SavedRest }
 }
 
-const everyStore = ['workouts', 'sets', 'planChanges', 'answers', 'settings', 'appState'] as const
+const everyStore = [
+  'workouts',
+  'sets',
+  'planChanges',
+  'answers',
+  'reminders',
+  'ticks',
+  'settings',
+  'appState',
+] as const
 
 const setKey = ({ workoutId, exerciseId, number }: SavedSet): [string, string, number] => [
   workoutId,
@@ -41,7 +54,7 @@ let connection: Promise<IDBPDatabase<Schema>> | null = null
 
 /** Runs work on the open database. After a failure the next call reconnects, as iOS can drop a connection. */
 async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): Promise<T> {
-  connection ??= openDB<Schema>('workout-app', 4, {
+  connection ??= openDB<Schema>('workout-app', 5, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('workouts', { keyPath: 'id' })
@@ -56,6 +69,10 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
       }
       if (oldVersion < 4) {
         db.createObjectStore('answers', { keyPath: ['prompt', 'exerciseId', 'afterWorkoutId'] })
+      }
+      if (oldVersion < 5) {
+        db.createObjectStore('reminders', { keyPath: ['id', 'fromDay'] })
+        db.createObjectStore('ticks', { keyPath: ['day', 'reminderId', 'timeId'] })
       }
     },
   })
@@ -72,11 +89,13 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
 export function load(): Promise<SavedData> {
   return withDatabase(async (db) => {
     const tx = db.transaction(everyStore)
-    const [workouts, sets, planChanges, answers, settings, rest] = await Promise.all([
+    const [workouts, sets, planChanges, answers, reminders, ticks, settings, rest] = await Promise.all([
       tx.objectStore('workouts').getAll(),
       tx.objectStore('sets').getAll(),
       tx.objectStore('planChanges').getAll(),
       tx.objectStore('answers').getAll(),
+      tx.objectStore('reminders').getAll(),
+      tx.objectStore('ticks').getAll(),
       tx.objectStore('settings').get('settings'),
       tx.objectStore('appState').get('rest'),
       tx.done,
@@ -86,6 +105,8 @@ export function load(): Promise<SavedData> {
       sets: sets.map(upgradeSet),
       planChanges,
       answers,
+      reminders,
+      ticks,
       rest: rest ?? null,
       settings: { ...defaultSettings, ...settings },
     }
@@ -94,7 +115,8 @@ export function load(): Promise<SavedData> {
 
 /** Saves one action in full, or rejects having saved none of it. */
 export function save(change: Change): Promise<void> {
-  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [], rest, settings } = change
+  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [] } = change
+  const { putReminder, putTick, deleteTick, rest, settings } = change
   return withDatabase(async (db) => {
     // Strict: resolves only once the data has reached the phone's storage.
     const tx = db.transaction(everyStore, 'readwrite', { durability: 'strict' })
@@ -109,6 +131,9 @@ export function save(change: Change): Promise<void> {
         deleteSet && sets.delete(setKey(deleteSet)),
         putPlanChange && tx.objectStore('planChanges').put(putPlanChange),
         ...putAnswers.map((answer) => tx.objectStore('answers').put(answer)),
+        putReminder && tx.objectStore('reminders').put(putReminder),
+        putTick && tx.objectStore('ticks').put(putTick),
+        deleteTick && tx.objectStore('ticks').delete([deleteTick.day, deleteTick.reminderId, deleteTick.timeId]),
         rest && appState.put(rest, 'rest'),
         rest === null && appState.delete('rest'),
         settings && tx.objectStore('settings').put(settings, 'settings'),
