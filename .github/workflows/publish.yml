@@ -1,0 +1,51 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Lets a running publish finish, so the site is never left between versions.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  publish:
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Keeps the iPhone test page online until the widget is tested or dropped (#15, #31).
+      - uses: actions/checkout@v7
+        with:
+          ref: prototype/iphone-behaviour-test
+          path: iphone-test-branch
+      - run: |
+          mkdir -p dist/prototype
+          cp -R iphone-test-branch/prototype/iphone-test dist/prototype/iphone-test
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5
