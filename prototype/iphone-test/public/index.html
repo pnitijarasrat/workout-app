@@ -58,12 +58,12 @@
   <ol>
     <li><b>Silent:</b> turn on Silent Mode, start 10 s, stay here.</li>
     <li><b>Music:</b> turn Silent Mode off, play music, start 10 s, stay here.</li>
-    <li><b>Locked:</b> stop the music, start 90 s, lock the phone, wait for the end.</li>
+    <li><b>Locked:</b> stop the music, start 90 s, lock the phone, wait for the end. Judge what you heard <b>before</b> unlocking.</li>
     <li><b>Return:</b> start 30 s, go to the Home Screen, come back after about 10 s.</li>
   </ol>
   <p class="soft">Answers below are for the method picked above.</p>
   <div id="timer-checks"></div>
-  <p>Last, swipe the app closed, reopen it from its icon, and start 10 s with methods A and D.</p>
+  <p>Last, swipe the app closed, reopen it from its icon, and start 10 s with each of A to D.</p>
   <div data-checks="reopen"></div>
 </details>
 
@@ -80,15 +80,16 @@
   <div data-checks="widget"></div>
 </details>
 
-<details class="part"><summary>5. Reminders (2 days, a few taps)</summary>
+<details class="part"><summary>5. Reminders (3 days, a few taps)</summary>
+  <p class="warn">Turn off Focus modes, or allow iPhone Test in them, <b>including Sleep</b>. Otherwise a hidden notification looks like a late one.</p>
   <p><b>Now:</b> tap one, lock the phone, wait a minute. Then do the other.</p>
   <button data-push="classic" data-when="minute">Classic in 1 min</button><button data-push="declarative" data-when="minute">Declarative in 1 min</button>
   <div data-checks="now"></div>
-  <p><b>Overnight:</b> in the evening, tap this, then leave the app in the background (don't swipe it closed). In the morning, tap the notification.</p>
-  <button data-push="classic" data-when="morning">Classic at the next 08:00</button>
+  <p><b>Overnight:</b> in the evening, tap this, then leave the app in the background (don't swipe it closed). In the morning, tap the notification before opening the app any other way, and read the "Opened by" line at the top. Do one style per night.</p>
+  <button data-push="classic" data-when="morning">Night 1: classic at the next 08:00</button><button data-push="declarative" data-when="morning">Night 2: declarative at the next 08:00</button>
   <div data-checks="night"></div>
-  <p><b>A day unopened:</b> after that, tap this and don't open the app until it arrives 25 hours later. Note the time shown on the notification, then tap it.</p>
-  <button data-push="declarative" data-when="day">Declarative in 25 hours</button>
+  <p><b>A day unopened:</b> after that, tap this and don't open the app until two notifications have arrived, 25 hours later and 5 minutes apart. Compare the time each arrived with the due time in its text.</p>
+  <button data-push="classic" data-when="day">Both in 25 hours</button>
   <div data-checks="day"></div>
   <div class="out" id="push-out"></div>
   <button data-do="jobs">Show sent and waiting</button><pre id="jobs"></pre>
@@ -106,7 +107,7 @@
     <li>Save a marker and swipe the app closed. In Settings, Apps, Safari, Advanced, Website Data, find this site's address and delete only that entry. Reopen the app. Is the marker still here?</li>
     <li>Save a marker again. Delete the app's icon, then add it again from Safari. Is the marker still here?</li>
   </ol>
-  <p class="warn"><b>Optional:</b> "Clear History and Website Data" is the full version of step 1, but it also signs you out of websites and clears your real Safari history. Skip it unless you're fine with that.</p>
+  <p class="warn"><b>Optional:</b> "Clear History and Website Data" is the full version of step 1, but it also signs you out of websites and clears your real Safari history. Skip it unless you're fine with that. If you do it, save a fresh marker first.</p>
   <div data-checks="erase"></div>
   <p>Then share the results once more.</p>
   <button data-do="share">Share results</button>

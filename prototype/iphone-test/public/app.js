@@ -10,15 +10,16 @@ const installed = () => navigator.standalone === true || matchMedia("(display-mo
 const YN = ["Yes", "No"];
 const CHECKS = {
   files: [["json", "Did .json export and import work?", YN], ["txt", "Did .txt export and import work? (only if .json failed)", YN]],
-  reopen: [["reopenA", "After reopening: A beeped", YN], ["reopenD", "After reopening: D beeped", YN]],
+  reopen: ["A", "B", "C", "D"].map(m => ["reopen" + m, `After reopening: ${m} beeped`, YN]),
   shortcut: [["scClosed", "App closed: the Shortcut opened", ["This app", "Safari", "Error"]], ["scOpen", "App in background: the Shortcut opened", ["This app", "Safari", "Error"]],
     ["scList", "Only if that failed: does the Shortcuts action Open App list iPhone Test?", YN]],
   widget: [["handoff", "Prompts when sending (write their words in the note)", ["None", "First time only", "Every time"]],
     ["backLink", "Return by link came back to", ["This app", "Safari", "Stayed in Scriptable"]], ["backShortcut", "Return by Shortcut came back to", ["This app", "Safari", "Stayed elsewhere"]],
     ["redraw", "The widget showed the new snapshot number", ["Straight away", "Within 5 min", "Later", "Never"]], ["widgetTap", "Tapping the widget opened", ["This app", "Safari", "Something else"]]],
   now: [["nowClassic", "Classic arrived while locked", ["On time", "Late", "Never"]], ["nowDecl", "Declarative arrived while locked", ["On time", "Late", "Never"]]],
-  night: [["nightArrive", "Overnight reminder arrived", ["On time", "Late", "Never"]], ["nightTap", "Tapping it opened", ["App, \"Opened by classic\"", "App, but not that", "Nothing"]]],
-  day: [["dayArrive", "25-hour reminder arrived", ["On time", "Late", "Never"]], ["dayTap", "Tapping it opened", ["App, \"Opened by declarative\"", "App, but not that", "Nothing"]]],
+  night: [["nightClassic", "Night 1, classic arrived", ["On time", "Late", "Never"]], ["nightClassicTap", "Night 1, tapping it opened", ["App, \"Opened by classic\"", "App, but not that", "Nothing"]],
+    ["nightDecl", "Night 2, declarative arrived", ["On time", "Late", "Never"]], ["nightDeclTap", "Night 2, tapping it opened", ["App, \"Opened by declarative\"", "App, but not that", "Nothing"]]],
+  day: [["dayClassic", "25 hours: classic arrived", ["On time", "Late", "Never"]], ["dayDecl", "25 hours: declarative arrived", ["On time", "Late", "Never"]]],
   erase: [["eraseSite", "Deleting this site's data in Settings", ["Marker kept", "Marker gone", "Site not listed"]], ["eraseIcon", "Deleting and re-adding the icon", ["Marker kept", "Marker gone"]],
     ["eraseAll", "Optional: clearing all Safari data", ["Marker kept", "Marker gone", "Skipped"]]],
 };
@@ -73,6 +74,7 @@ history.replaceState(null, "", "/");
 addEventListener("pageshow", e => { if (e.persisted) opened(location.href, "Page restored"); });
 document.addEventListener("visibilitychange", () => {
   db.log(document.hidden ? "App hidden" : "App visible");
+  if (document.hidden) openedBy = "nothing passed on (icon, app switcher, or a link that got lost)"; // never show an old tap
   if (!document.hidden) { showStatus(); resumeTimer(); }
 });
 navigator.serviceWorker?.addEventListener("message", e => opened(e.data.url, "Notification tap"));
@@ -97,7 +99,7 @@ async function schedule(style, inMs, title) {
 const WHEN = {
   minute: () => [60e3, "1 minute"],
   morning: () => { const d = new Date(); d.setHours(8, 0, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); return [d - Date.now(), "overnight"]; },
-  day: () => [25 * 3600e3, "25 hours"],
+  day: () => [25 * 3600e3, "25 hours"], dayLater: () => [25 * 3600e3 + 300e3, "25 hours"],
 };
 
 /* ---------- rest timer ---------- */
@@ -118,7 +120,7 @@ function track(seconds) { // WAV: silence, then three beeps
 function stopRun() { run?.osc?.forEach(o => { try { o.stop(); } catch {} }); run?.ctx?.close(); run?.audio?.pause(); clearInterval(run?.tick); }
 async function startTimer(seconds) {
   stopRun();
-  const me = run = { mode, end: Date.now() + seconds * 1000 };
+  const me = run = { mode, seconds, end: Date.now() + seconds * 1000 };
   const session = navigator.audioSession;
   if (session) session.type = { B: "playback", C: "transient" }[mode] || "auto";
   db.log(`Timer ${mode} ${seconds} s started; audio session ${session ? session.type : "not supported"}`);
@@ -127,7 +129,7 @@ async function startTimer(seconds) {
   try {
     if ("ABC".includes(mode)) {
       me.ctx = new AudioContext(); me.ctx.onstatechange = () => db.log(`Timer ${me.mode} audio is ${me.ctx.state}`);
-      me.resumed = me.ctx.resume(); await me.resumed; if (run === me) me.osc = beeps(me.ctx, (me.end - Date.now()) / 1000);
+      await me.ctx.resume(); if (run === me) me.osc = beeps(me.ctx, (me.end - Date.now()) / 1000);
     } else if (mode === "D") {
       me.audio = new Audio(track(seconds)); me.audio.onended = () => db.log(`Timer D track ended ${((Date.now() - me.end) / 1000 - 1).toFixed(1)} s late`);
       me.audio.onpause = () => { if (!me.audio.ended) db.log(`Timer D track paused at ${me.audio.currentTime.toFixed(1)} s`); };
@@ -142,16 +144,24 @@ function tick(me) {
   if (left < -20) { clearInterval(me.tick); $("#timer").hidden = true; }
 }
 async function resumeTimer() { // iOS pauses audio in the background, so line the beep up with the real end time again
-  const me = run; if (!me?.ctx || me.end < Date.now()) return;
-  try { await me.ctx.resume(); me.osc?.forEach(o => { try { o.stop(); } catch {} }); if (run === me) me.osc = beeps(me.ctx, (me.end - Date.now()) / 1000); }
+  const me = run; if (!me) return;
+  const quiet = () => me.osc?.forEach(o => { try { o.stop(); } catch {} });
+  if (me.end < Date.now()) { // too late: don't let a held-back beep sound now and look like a late alert
+    if (me.ctx?.state !== "running") quiet();
+    if (me.audio && !me.audio.ended && me.audio.paused) me.audio.src = "";
+    return;
+  }
+  try {
+    if (me.audio?.paused) { me.audio.currentTime = me.seconds - (me.end - Date.now()) / 1000; await me.audio.play(); db.log("Timer D track restarted on return"); }
+    if (!me.ctx) return;
+    await me.ctx.resume(); quiet(); if (run === me) me.osc = beeps(me.ctx, (me.end - Date.now()) / 1000); }
   catch (e) { db.log(`Timer ${me.mode} could not resume: ${e.message}`); }
 }
 
 /* ---------- storage ---------- */
-let exported = null;
 function exportFile(ext) {
-  exported = JSON.stringify({ test: "issue-11", made: Date.now(), sample: "café ✓" });
-  localStorage.setItem("exported", exported);
+  const exported = JSON.stringify({ test: "issue-11", made: Date.now(), sample: "café ✓" });
+  save("exports", [...(store.exports || []), exported]);
   const file = new File([exported], "iphone-test." + ext, { type: ext === "json" ? "application/json" : "text/plain" });
   const can = !!navigator.canShare?.({ files: [file] }); db.log(`canShare .${ext}: ${can}`);
   if (!can) return say("file-out", `This iPhone says it can't share .${ext} files.`);
@@ -159,8 +169,8 @@ function exportFile(ext) {
 }
 $("#file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  const same = await f.text() === localStorage.getItem("exported");
-  const text = `Imported ${f.name}: ${same ? "same as the last export" : "DIFFERENT from the last export"}`; db.log(text); say("file-out", text); e.target.value = "";
+  const same = (store.exports || []).includes(await f.text());
+  const text = `Imported ${f.name}: ${same ? "same as exported" : "DIFFERENT from every export"}`; db.log(text); say("file-out", text); e.target.value = "";
 };
 async function showMarker() {
   const ls = localStorage.getItem("marker"), idb = await db.get("marker").catch(e => "error: " + e.message);
@@ -212,7 +222,9 @@ document.addEventListener("click", async e => {
   try {
     if (action) await ACTIONS[action]();
     if (start) await startTimer(+start);
-    if (push) { const [ms, title] = WHEN[when](); say("push-out", "Scheduling…"); say("push-out", `${push} is due ${clock(await schedule(push, ms, title + " " + push))}.`); }
+    if (push) { const [ms, title] = WHEN[when](); say("push-out", "Scheduling…"); let text = `${push} is due ${clock(await schedule(push, ms, title + " " + push))}.`;
+      if (when === "day") text += ` declarative is due ${clock(await schedule("declarative", WHEN.dayLater()[0], title + " declarative"))}.`;
+      say("push-out", text); }
     if (back) {
       const n = (store.snapshot || 0) + 1; save("snapshot", n); db.log(`Sent snapshot ${n}, return by ${back}`); say("send-out", `Sent snapshot ${n} at ${clock(Date.now())}`);
       location.href = `scriptable:///run/WorkoutTest?back=${back}&data=${encodeURIComponent(JSON.stringify({ n, sent: Date.now() }))}`;

@@ -11,6 +11,7 @@ self.db = {
     const d = await db.open();
     try {
       return await new Promise((ok, no) => {
+        setTimeout(() => no(new Error("IndexedDB did not answer in 3 s")), 3000); // WebKit bug 315804
         const t = d.transaction(store, mode), r = fn(t.objectStore(store));
         t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error);
       });
