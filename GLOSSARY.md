@@ -34,8 +34,12 @@ _Avoid_: Goal, prescription
 The lowest and highest reps aimed for in an exercise's sets, such as 8-12.
 
 **Progression**:
-A suggested increase in target: more reps within the rep range first, then more weight once every set reaches the top of it.
+A suggested increase in target: more reps within the rep range first, then more weight once every set reaches the top of it. Light upper-body lifts need a few reps beyond the top before the weight goes up.
 _Avoid_: Level up, overload (as a noun for a single step)
+
+**Stall**:
+An exercise done three times in a row without any set's rep target going up. A single missed target is not a stall.
+_Avoid_: Plateau, failure
 
 **Weigh-in**:
 An optional weekly record of the user's body weight.
