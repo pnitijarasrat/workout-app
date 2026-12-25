@@ -186,17 +186,26 @@ test('leg exercises at 6 kg and upper-body lifts above 6 kg need only the normal
   expect(nextAfter('floor-press', [15, 15, 15]).weightKg).toEqual([10, 10, 10])
 })
 
-test('bodyweight exercises stay at the top of the range', () => {
+test('on bodyweight or at 24 kg, reps build past the range to 30', () => {
+  const reason = 'With no heavier weight, reps build to 30.'
   expect(nextAfter('push-up', [25, 25, 25])).toMatchObject({
     weightKg: [null, null, null],
-    reps: [25, 25, 25],
-    reason: 'Same targets as last time.',
+    reps: [26, 26, 26],
+    reason,
   })
+  expect(nextAfter('goblet-squat', [[24, 20], [24, 20], [24, 20]], [21, 21, 21])).toMatchObject({
+    weightKg: [24, 24, 24],
+    reps: [22, 22, 22],
+    reason,
+  })
+  // Within the range there is nothing to explain.
+  expect(nextAfter('push-up', [12, 12, 12]).reason).toBe('One more rep than last time.')
 })
 
-test('the heaviest dumbbell stays at the top of the range', () => {
-  const top: Done = [[24, 20], [24, 20], [24, 20]]
-  expect(nextAfter('goblet-squat', top)).toMatchObject({ weightKg: [24, 24, 24], reps: [20, 20, 20] })
+test('at 30 reps on every set with no heavier weight, the target stays at 30', () => {
+  const stays = { reps: [30, 30, 30], reason: 'Every set reached 30, so the target stays there.' }
+  expect(nextAfter('push-up', [30, 31, 30])).toMatchObject({ weightKg: [null, null, null], ...stays })
+  expect(nextAfter('goblet-squat', [[24, 30], [24, 30], [24, 30]])).toMatchObject({ weightKg: [24, 24, 24], ...stays })
 })
 
 test('one very low result after the first time changes nothing', () => {

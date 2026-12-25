@@ -1,8 +1,9 @@
 import { type Day, daysBetween } from './day'
 import { roundDownWeight, stepWeight, weightStepKg } from './dumbbell'
-import { easierSwap, type Exercise, getExercise } from './exercises'
+import { easierSwap, type Exercise, type ExerciseId, getExercise, harderSwap } from './exercises'
 import type { SavedData, SavedSet } from './log'
 import type { PlannedExercise, RepRange } from './plan'
+import { type Prompt, type SavedAnswer, stallTimes } from './prompts'
 import { exercisesFor, heldBefore, sameRange } from './planChanges'
 
 /** An exercise's targets for one workout, worked out from the workouts before it. */
@@ -13,21 +14,32 @@ export type ExerciseTargets = {
   reps: (number | null)[]
   /** Why, in a short sentence or two. */
   reason: string
+  /** A choice to offer the user, or null if there is none. */
+  prompt: Prompt | null
 }
 
 /** What is carried from one time an exercise is done to the next. */
-type Progress = ExerciseTargets & {
+type Progress = Omit<ExerciseTargets, 'prompt'> & {
   /** Very low results in a row, not counting one that already made the weight lighter. */
   lowResults: number
   /** How many times the exercise was stepped back to each weight. */
   stepBacks: Record<number, number>
   /** Why the last result moved the weight, if it did. */
   weightReason: string | null
+  /** Times in a row that no rep target went up. */
+  timesUnchanged: number
+  /** Whether every set has reached the most reps with no heavier weight to go to. */
+  toppedOut: boolean
 }
+
+/** One result's effect on the targets themselves. */
+type Result = Omit<Progress, 'timesUnchanged' | 'toppedOut'>
 
 /** The targets on `day`, after every workout in `saved`. An exercise's history is the same in A and B. */
 export function targetsFor(saved: SavedData, planned: PlannedExercise, day: Day): ExerciseTargets {
-  return progressFor(saved, planned, day) ?? firstTime(planned, startKg(saved, planned, day))
+  const progress = progressFor(saved, planned, day)
+  if (!progress) return { ...firstTime(planned, startKg(saved, planned, day)), prompt: null }
+  return { ...progress, prompt: promptFor(progress, saved.answers, planned) }
 }
 
 const firstTime = ({ setCount, repRange }: PlannedExercise, weightKg: number | null): Progress => ({
@@ -37,7 +49,29 @@ const firstTime = ({ setCount, repRange }: PlannedExercise, weightKg: number | n
   lowResults: 0,
   stepBacks: {},
   weightReason: null,
+  timesUnchanged: 0,
+  toppedOut: false,
 })
+
+function promptFor(
+  { weightKg, reps, timesUnchanged, toppedOut, lastWorkoutId }: ProgressSoFar,
+  answers: SavedAnswer[],
+  { exerciseId, place }: PlannedExercise,
+): Prompt | null {
+  const wasAsked = answers.some((saved) => saved.prompt === 'harder swap' && saved.exerciseId === exerciseId)
+  const swap = wasAsked ? undefined : harderSwap(exerciseId, exercisesFor(place))
+  if (toppedOut) return swap ? { kind: 'harder swap', swap, afterWorkoutId: lastWorkoutId } : null
+  // With nowhere left to go, staying at the most reps is no stall.
+  const isAtMost = isHeaviest(weightKg) && reps.every((target) => target === mostReps)
+  if (timesUnchanged < stallTimes || (isAtMost && !swap)) return null
+  return { kind: 'stall', lighterKg: lighterThan(weightKg), afterWorkoutId: lastWorkoutId }
+}
+
+/** One step lighter, or null if there is no lighter weight. */
+function lighterThan(weightKg: number | null): number | null {
+  const lighterKg = weightKg && stepWeight(weightKg, -1)
+  return lighterKg === weightKg ? null : lighterKg
+}
 
 /** The listed starting weight, or half that of the exercise last done in the same place if that is heavier. */
 function startKg(saved: SavedData, planned: PlannedExercise, day: Day): number | null {
@@ -51,12 +85,14 @@ function startKg(saved: SavedData, planned: PlannedExercise, day: Day): number |
   return listedKg
 }
 
+type ProgressSoFar = Progress & { lastWorkoutId: string }
+
 /** Null for an exercise never done. */
-function progressFor(saved: SavedData, planned: PlannedExercise, day: Day): Progress | null {
+function progressFor(saved: SavedData, planned: PlannedExercise, day: Day): ProgressSoFar | null {
   const { exerciseId } = planned
   const exercise = getExercise(exerciseId)
   let progress: Progress | null = null
-  let last: { day: Day; repRange: RepRange } | null = null
+  let last: LastTime | null = null
   for (const workout of saved.workouts.toSorted((a, b) => a.startedAt - b.startedAt)) {
     const done = saved.sets
       .filter((set) => set.workoutId === workout.id && set.exerciseId === exerciseId)
@@ -75,17 +111,60 @@ function progressFor(saved: SavedData, planned: PlannedExercise, day: Day): Prog
       progress = carryOver(progress, last, exercise, { ...plannedThen, setCount: kept }, workout.day)
     }
     const { weightKg, reps }: Progress = progress
-    progress = progressAfter({ ...progress, reps: reps.slice(0, setCount) }, done, exercise, plannedThen)
+    const before: Progress = { ...progress, reps: reps.slice(0, setCount) }
+    const result = progressAfter(before, done, exercise, plannedThen)
+    progress = { ...result, timesUnchanged: countUnchanged(before, result, done, setCount), toppedOut: false }
     if (progress.weightKg === weightKg) progress = { ...progress, reps: [...progress.reps, ...reps.slice(setCount)] }
-    last = { day: workout.day, repRange: target.repRange }
+    progress = { ...progress, toppedOut: isToppedOut(before, progress, done, setCount) }
+    progress = applyAnswer(progress, saved.answers, exerciseId, workout.id)
+    last = { workoutId: workout.id, day: workout.day, repRange: target.repRange }
   }
-  return progress && last && carryOver(progress, last, exercise, planned, day)
+  if (!progress || !last) return null
+  return { ...carryOver(progress, last, exercise, planned, day), lastWorkoutId: last.workoutId }
+}
+
+/** When an exercise was last done, and the rep range it had then. */
+type LastTime = { workoutId: string; day: Day; repRange: RepRange }
+
+function countUnchanged(before: Progress, after: Result, done: SavedSet[], setCount: number): number {
+  const weightChanged = weightUsed(done) !== before.weightKg || after.weightKg !== before.weightKg
+  const wentUp = after.reps.some((target, index) => target !== null && target > (before.reps[index] ?? 0))
+  if (weightChanged || wentUp) return 0
+  return before.timesUnchanged + (done.length === setCount ? 1 : 0)
+}
+
+/** `after` includes the targets of sets that only the other workout has. */
+function isToppedOut(before: Progress, after: Result, done: SavedSet[], setCount: number): boolean {
+  const { weightKg, reps } = after
+  if (!isHeaviest(weightKg)) return false
+  const reached = done.filter((set) => set.weightKg === weightKg && set.reps >= mostReps).length === setCount
+  return (reached && reps.every((target) => target === mostReps)) || (before.toppedOut && before.weightKg === weightKg)
+}
+
+/** Follows the user's answer to a stall. If a corrected log no longer has the stall, nothing is left to answer. */
+function applyAnswer(progress: Progress, answers: SavedAnswer[], id: ExerciseId, workoutId: string): Progress {
+  const saved = answers.find(
+    ({ prompt, exerciseId, afterWorkoutId }) =>
+      prompt === 'stall' && exerciseId === id && afterWorkoutId === workoutId,
+  )
+  if (!saved || progress.toppedOut || progress.timesUnchanged < stallTimes) return progress
+
+  const restarted = { ...progress, timesUnchanged: 0 }
+  const lighterKg = lighterThan(progress.weightKg)
+  if (saved.answer !== 'lighter' || lighterKg === null) return restarted
+  return {
+    ...restarted,
+    weightKg: lighterKg,
+    reason: `You chose to go ${weightStepKg} kg lighter, with the same reps.`,
+    lowResults: 0,
+    weightReason: `You chose to go ${weightStepKg} kg lighter.`,
+  }
 }
 
 /** The targets for `day`, given the sets and rep range planned for it and when the exercise was last done. */
 function carryOver(
   progress: Progress,
-  last: { day: Day; repRange: RepRange },
+  last: LastTime,
   exercise: Exercise,
   planned: PlannedExercise,
   day: Day,
@@ -109,16 +188,15 @@ function fitTo(
   if (sameRange(lastRange, repRange)) return { ...progress, reps }
 
   const needed = repsNeeded(exercise, weightKg, repRange, stepBacks)
-  const canGoHeavier = weightKg !== null && stepWeight(weightKg, 1) !== weightKg
   const fits = `Targets now fit ${repRange.min}-${repRange.max} reps.`
   return {
     ...progress,
     reps: reps.map((target) => target && Math.min(needed, Math.max(repRange.min, target))),
     reason: weightReason
       ? `${weightReason} ${fits}`
-      : canGoHeavier
-        ? `${fits} Reach ${needed} on every set to add ${weightStepKg} kg.`
-        : fits,
+      : isHeaviest(weightKg)
+        ? buildReason
+        : `${fits} Reach ${needed} on every set to add ${weightStepKg} kg.`,
   }
 }
 
@@ -144,23 +222,37 @@ function easeOff(progress: Progress, daysSince: number, { min }: RepRange): Prog
     reps: progress.reps.map(() => min),
     reason: progress.weightReason ? `${progress.weightReason} ${reason}` : reason,
     lowResults: 0,
+    timesUnchanged: 0,
+    toppedOut: false,
   }
 }
 
 /** Upper-body dumbbell lifts this light go up by a large share of their weight, so they need extra reps first. */
 const lightKg = 6
 const extraReps = 5
+
+const isLight = (body: Exercise['body'], weightKg: number) => body === 'upper' && weightKg <= lightKg
+
+/** The most reps any target asks for. */
 const mostReps = 30
 
-/** The reps every set must reach before the weight goes up: 5 more after each step back to it. */
+/** Whether there is no weight to add: at the heaviest the dumbbells go, or on bodyweight. */
+const isHeaviest = (weightKg: number | null) => weightKg === null || stepWeight(weightKg, 1) === weightKg
+
+const buildReason = `With no heavier weight, reps build to ${mostReps}.`
+
+/**
+ * The reps every set must reach before the weight goes up: 5 more after each step
+ * back to it. With no heavier weight, the most reps there are to build to.
+ */
 function repsNeeded(
   { body }: Exercise,
   weightKg: number | null,
   { max }: RepRange,
   stepBacks: Progress['stepBacks'],
 ): number {
-  if (weightKg === null) return max
-  const extras = (body === 'upper' && weightKg <= lightKg ? 1 : 0) + (stepBacks[weightKg] ?? 0)
+  if (weightKg === null || isHeaviest(weightKg)) return mostReps
+  const extras = (isLight(body, weightKg) ? 1 : 0) + (stepBacks[weightKg] ?? 0)
   return Math.min(mostReps, max + extras * extraReps)
 }
 
@@ -176,19 +268,23 @@ function progressAfter(
   done: SavedSet[],
   exercise: Exercise,
   { place, setCount, repRange }: PlannedExercise,
-): Progress {
+): Result {
   const { stepBacks } = before
   // What was logged wins: another weight becomes the exercise's weight.
   const weightKg = weightUsed(done)
   const changed = weightKg !== before.weightKg
   const atWeight = done.filter((set) => set.weightKg === weightKg)
-  const needed = repsNeeded(exercise, weightKg, repRange, stepBacks)
+  // Going lighter from the heaviest weight can leave targets above what the lighter one needs.
+  const needed = Math.max(
+    repsNeeded(exercise, weightKg, repRange, stepBacks),
+    ...(changed ? [] : before.reps.map((target) => target ?? 0)),
+  )
   const allAtBottom = before.reps.map(() => repRange.min)
 
-  const heavierKg = weightKg && stepWeight(weightKg, 1)
-  if (heavierKg !== weightKg && atWeight.filter(({ reps }) => reps >= needed).length === setCount) {
+  const allReached = atWeight.filter(({ reps }) => reps >= needed).length === setCount
+  if (weightKg !== null && !isHeaviest(weightKg) && allReached) {
     const reason = `Every set reached ${needed} last time, so ${weightStepKg} kg heavier.`
-    return { weightKg: heavierKg, reps: allAtBottom, reason, lowResults: 0, stepBacks, weightReason: reason }
+    return { weightKg: stepWeight(weightKg, 1), reps: allAtBottom, reason, lowResults: 0, stepBacks, weightReason: reason }
   }
 
   const isFirst = before.reps.every((target) => target === null)
@@ -197,14 +293,14 @@ function progressAfter(
   const isClearlyNotLow = done.length - lowSets >= setCount / 2
   // With too many sets skipped to tell, the count stays as it was.
   const lowResults = isLow ? before.lowResults + 1 : isClearlyNotLow ? 0 : before.lowResults
-  const lighterKg = weightKg && stepWeight(weightKg, -1)
-  const canGoLighter = lighterKg !== weightKg
+  const lighterKg = lighterThan(weightKg)
+  const canGoLighter = lighterKg !== null
 
   if (isLow && isFirst) {
     const step = canGoLighter ? `${weightStepKg} kg lighter` : `aim for ${repRange.min}`
     const reason = `Most sets were below ${repRange.min} last time, so ${step}.`
     return {
-      weightKg: lighterKg,
+      weightKg: lighterKg ?? weightKg,
       reps: allAtBottom,
       reason,
       lowResults: canGoLighter ? 0 : lowResults,
@@ -214,7 +310,7 @@ function progressAfter(
   }
 
   const twiceLowReason = `Most sets were below ${repRange.min} two times in a row`
-  if (isLow && lowResults >= 2 && lighterKg !== null && canGoLighter) {
+  if (isLow && lowResults >= 2 && canGoLighter) {
     const steppedBack = { ...stepBacks, [lighterKg]: (stepBacks[lighterKg] ?? 0) + 1 }
     const reach = repsNeeded(exercise, lighterKg, repRange, steppedBack)
     const weightReason = `${twiceLowReason}, so ${weightStepKg} kg lighter.`
@@ -253,18 +349,29 @@ function progressAfter(
     if (set.reps < needed) raised++
     return Math.min(needed, set.reps + 1)
   })
-  const whyExtraReps =
-    weightKg !== null && stepBacks[weightKg]
-      ? `You stepped back to ${weightKg} kg, so`
-      : 'Light weights need extra reps:'
-  const reason = changed
-    ? `You changed to ${weightKg} kg last time, so targets build from there.`
-    : atWeight.length < done.length
-      ? `Targets build from your ${weightKg} kg sets last time.`
-      : reps.some((target) => target !== null && target > repRange.max)
-        ? `${whyExtraReps} reach ${needed} on every set to add ${weightStepKg} kg.`
-        : reasonFor(raised, reps.length, heavierKg !== weightKg, needed)
-  return { weightKg, reps, reason, lowResults, stepBacks, weightReason: null }
+  const isPastTop = reps.some((target) => target !== null && target > repRange.max)
+  const reason = () => {
+    if (allReached) return `Every set reached ${needed}, so the target stays there.`
+    if (changed) return `You changed to ${weightKg} kg last time, so targets build from there.`
+    if (atWeight.length < done.length) return `Targets build from your ${weightKg} kg sets last time.`
+    if (isPastTop) return pastTopReason(exercise, weightKg, stepBacks, needed)
+    return reasonFor(raised, reps.length, !isHeaviest(weightKg), needed)
+  }
+  return { weightKg, reps, reason: reason(), lowResults, stepBacks, weightReason: null }
+}
+
+/** Why targets go above the rep range. */
+function pastTopReason(
+  { body }: Exercise,
+  weightKg: number | null,
+  stepBacks: Progress['stepBacks'],
+  needed: number,
+): string {
+  if (weightKg === null || isHeaviest(weightKg)) return buildReason
+  const reach = `each ${needed} on every set to add ${weightStepKg} kg.`
+  if (stepBacks[weightKg]) return `You stepped back to ${weightKg} kg, so r${reach}`
+  if (isLight(body, weightKg)) return `Light weights need extra reps: r${reach}`
+  return `R${reach}`
 }
 
 function reasonFor(raised: number, setCount: number, canGoHeavier: boolean, needed: number): string {

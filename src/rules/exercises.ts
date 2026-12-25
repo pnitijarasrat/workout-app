@@ -222,11 +222,34 @@ const easierAlternatives: Partial<Record<ExerciseId, ExerciseId[]>> = {
   'heel-off-step-calf-raise': ['two-leg-calf-raise'],
 }
 
-/** The closest easier exercise among those on offer. */
-export function easierSwap(id: ExerciseId, offered: Exercise[]): Exercise | undefined {
-  const easierId = easierAlternatives[id]?.find((easier) => offered.some((exercise) => exercise.id === easier))
-  return easierId && getExercise(easierId)
+/**
+ * Harder exercises for when there is no heavier weight, the closest first. Exercises
+ * whose alternatives are about as hard, such as other curls, have none.
+ */
+const harderAlternatives: Partial<Record<ExerciseId, ExerciseId[]>> = {
+  'goblet-squat': ['two-dumbbell-squat', 'reverse-lunge'],
+  'two-dumbbell-squat': ['reverse-lunge'],
+  'split-squat': ['rear-foot-raised-split-squat'],
+  'reverse-lunge': ['rear-foot-raised-split-squat'],
+  'step-up': ['rear-foot-raised-split-squat'],
+  'romanian-deadlift': ['staggered-stance-deadlift', 'one-leg-deadlift'],
+  'staggered-stance-deadlift': ['one-leg-deadlift'],
+  'hands-raised-push-up': ['push-up', 'feet-raised-push-up'],
+  'push-up': ['feet-raised-push-up'],
+  'two-leg-calf-raise': ['one-leg-calf-raise', 'heel-off-step-calf-raise'],
+  'one-leg-calf-raise': ['heel-off-step-calf-raise'],
 }
+
+const closestIn =
+  (lists: Partial<Record<ExerciseId, ExerciseId[]>>) =>
+  (id: ExerciseId, offered: Exercise[]): Exercise | undefined => {
+    const closestId = lists[id]?.find((other) => offered.some((exercise) => exercise.id === other))
+    return closestId && getExercise(closestId)
+  }
+
+/** The closest easier or harder exercise among those on offer. */
+export const easierSwap = closestIn(easierAlternatives)
+export const harderSwap = closestIn(harderAlternatives)
 
 export function swapAlternatives(id: ExerciseId): Exercise[] {
   return (alternatives[id] ?? []).map(getExercise)

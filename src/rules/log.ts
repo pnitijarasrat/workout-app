@@ -2,6 +2,7 @@ import { type Day, dayOf } from './day'
 import type { ExerciseId } from './exercises'
 import type { RepRange, WorkoutKey } from './plan'
 import { planFor, samePlace, type SavedPlanChange } from './planChanges'
+import { sameAnswer, type SavedAnswer } from './prompts'
 import { restAfter, type SavedRest } from './rest'
 import { defaultSettings, type Settings } from './settings'
 import type { WorkoutToShow } from './workout'
@@ -44,6 +45,7 @@ export type SavedData = {
   workouts: SavedWorkout[]
   sets: SavedSet[]
   planChanges: SavedPlanChange[]
+  answers: SavedAnswer[]
   /** Null when there is none. */
   rest: SavedRest | null
   settings: Settings
@@ -53,6 +55,7 @@ export const noData: SavedData = {
   workouts: [],
   sets: [],
   planChanges: [],
+  answers: [],
   rest: null,
   settings: defaultSettings,
 }
@@ -64,6 +67,7 @@ export type Change = {
   deleteWorkout?: SavedWorkout
   deleteSet?: SavedSet
   putPlanChange?: SavedPlanChange
+  putAnswers?: SavedAnswer[]
   /** Null ends the rest. */
   rest?: SavedRest | null
   settings?: Settings
@@ -76,7 +80,7 @@ const sameSet = (a: SetKey, b: SetKey) =>
   a.workoutId === b.workoutId && a.exerciseId === b.exerciseId && a.number === b.number
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
-  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange } = change
+  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [] } = change
   const { rest = saved.rest, settings = saved.settings } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
@@ -88,10 +92,11 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
     (other) =>
       !(putPlanChange && samePlace(other, putPlanChange) && other.changedAt === putPlanChange.changedAt),
   )
+  const answers = saved.answers.filter((other) => !putAnswers.some((answer) => sameAnswer(answer, other)))
   if (putWorkout) workouts.push(putWorkout)
   if (putSet) sets.push(putSet)
   if (putPlanChange) planChanges.push(putPlanChange)
-  return { workouts, sets, planChanges, rest, settings }
+  return { workouts, sets, planChanges, answers: [...answers, ...putAnswers], rest, settings }
 }
 
 export function lastWorkout({ workouts }: Pick<SavedData, 'workouts'>): SavedWorkout | undefined {

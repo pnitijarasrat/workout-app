@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { changeEdit, type Edit, type EditPart, type ExerciseId, type ExerciseToShow } from '../rules'
 import { Stepper } from './Stepper'
 
+export type OpenEditor = 'swap' | 'edit' | null
+
 type PlanEditorProps = {
   item: ExerciseToShow
+  open: OpenEditor
+  onOpen: (open: OpenEditor) => void
   /** Both resolve to whether the change was saved. */
   onSwap: (id: ExerciseId) => Promise<boolean>
   onEdit: (edit: Edit) => Promise<boolean>
 }
 
 /** Swaps an exercise, or edits its sets and rep range. */
-export function PlanEditor({ item, onSwap, onEdit }: PlanEditorProps) {
+export function PlanEditor({ item, open, onOpen, onSwap, onEdit }: PlanEditorProps) {
   const { exercise, place, swaps, nextTime } = item
-  const [open, setOpen] = useState<'swap' | 'edit' | null>(null)
   const [edit, setEdit] = useState<Edit | null>(null)
 
   const panel = useRef<HTMLDivElement>(null)
@@ -22,11 +25,11 @@ export function PlanEditor({ item, onSwap, onEdit }: PlanEditorProps) {
     if (open) panel.current?.scrollIntoView({ block: 'nearest' })
   }, [open])
 
-  const close = () => setOpen(null)
+  const close = () => onOpen(null)
 
   function startEdit() {
     setEdit(item.edit)
-    setOpen('edit')
+    onOpen('edit')
   }
 
   const step = (part: EditPart) => (by: 1 | -1) =>
@@ -42,7 +45,7 @@ export function PlanEditor({ item, onSwap, onEdit }: PlanEditorProps) {
       )}
       {open === null && (
         <div className="plan-buttons">
-          <button type="button" className="setting-button" onClick={() => setOpen('swap')}>
+          <button type="button" className="setting-button" onClick={() => onOpen('swap')}>
             Swap
           </button>
           <button type="button" className="setting-button" onClick={startEdit}>

@@ -1,6 +1,16 @@
-import { useEffect, useRef } from 'react'
-import type { Edit, ExerciseId, ExerciseToShow, RepRange, SetToShow, WorkoutToShow } from '../rules'
-import { PlanEditor } from './PlanEditor'
+import { useEffect, useRef, useState } from 'react'
+import {
+  type Answer,
+  type Edit,
+  type ExerciseId,
+  type ExerciseToShow,
+  type RepRange,
+  type SetToShow,
+  stallTimes,
+  type WorkoutToShow,
+} from '../rules'
+import { type OpenEditor, PlanEditor } from './PlanEditor'
+import { PromptNote } from './PromptNote'
 import { Stepper } from './Stepper'
 
 type SetActions = {
@@ -13,6 +23,7 @@ type SetActions = {
 type PlanActions = {
   onSwap: (item: ExerciseToShow, id: ExerciseId) => Promise<boolean>
   onEdit: (item: ExerciseToShow, edit: Edit) => Promise<boolean>
+  onAnswer: (item: ExerciseToShow, answer: Answer) => void
 }
 
 type WorkoutScreenProps = SetActions & PlanActions & {
@@ -21,6 +32,7 @@ type WorkoutScreenProps = SetActions & PlanActions & {
   /** Changes to bring the open exercise into view again. */
   scrollRequest: number
   onOpen: (id: ExerciseId | null) => void
+  onKeepAllGoing: () => void
   onFinish: () => void
   onNext: () => void
 }
@@ -30,6 +42,7 @@ export function WorkoutScreen({
   openId,
   scrollRequest,
   onOpen,
+  onKeepAllGoing,
   onFinish,
   onNext,
   ...actions
@@ -42,6 +55,19 @@ export function WorkoutScreen({
         <p className="note">Warm-up: {workout.warmUp}</p>
         <p className="note">{workout.effortCue}</p>
       </header>
+      {workout.stalledTogether.length > 0 && (
+        <div className="prompt" role="group" aria-label="Several exercises have stopped progressing">
+          <p>
+            No change in {stallTimes} workouts:{' '}
+            {workout.stalledTogether.map(({ exercise }) => exercise.name).join(', ')}. Eating and sleeping enough? You could also do 2 sets instead of 3 this week.
+          </p>
+          <div className="prompt-buttons">
+            <button type="button" className="setting-button" onClick={onKeepAllGoing}>
+              Keep going
+            </button>
+          </div>
+        </div>
+      )}
       {workout.supersets.map((superset, index) => (
         <section key={index} aria-labelledby={`superset-${index}`}>
           <h2 id={`superset-${index}`}>Superset {index + 1}</h2>
@@ -82,8 +108,8 @@ type ExerciseRowProps = SetActions & PlanActions & {
   onToggle: () => void
 }
 
-function ExerciseRow({ item, open, scrollRequest, onToggle, onSwap, onEdit, ...setActions }: ExerciseRowProps) {
-  const { exercise, sets, reason } = item
+function ExerciseRow({ item, open, scrollRequest, onToggle, ...actions }: ExerciseRowProps) {
+  const { exercise, sets } = item
   const row = useRef<HTMLDivElement>(null)
 
   // A tick or the rest bar can lead to an exercise that is off screen.
@@ -99,19 +125,43 @@ function ExerciseRow({ item, open, scrollRequest, onToggle, onSwap, onEdit, ...s
           <span className="summary">{summarise(sets)}</span>
         </button>
       </h3>
-      {open && (
-        <>
-          <p className="reason">{reason}</p>
-          <p className="cue">{exercise.cue}</p>
-          <ol aria-label={`${exercise.name} sets`}>
-            {sets.map((set) => (
-              <SetRow key={set.number} item={item} set={set} {...setActions} />
-            ))}
-          </ol>
-          <PlanEditor item={item} onSwap={(id) => onSwap(item, id)} onEdit={(edit) => onEdit(item, edit)} />
-        </>
-      )}
+      {open && <ExerciseDetails item={item} {...actions} />}
     </div>
+  )
+}
+
+type ExerciseDetailsProps = SetActions & PlanActions & { item: ExerciseToShow }
+
+function ExerciseDetails({ item, onSwap, onEdit, onAnswer, ...setActions }: ExerciseDetailsProps) {
+  const { exercise, sets, reason, prompt } = item
+  const [editor, setEditor] = useState<OpenEditor>(null)
+
+  return (
+    <>
+      <p className="reason">{reason}</p>
+      {prompt && (
+        <PromptNote
+          exercise={exercise}
+          prompt={prompt}
+          onAnswer={(answer) => onAnswer(item, answer)}
+          onChooseSwap={() => setEditor('swap')}
+          onSwap={(id) => void onSwap(item, id)}
+        />
+      )}
+      <p className="cue">{exercise.cue}</p>
+      <ol aria-label={`${exercise.name} sets`}>
+        {sets.map((set) => (
+          <SetRow key={set.number} item={item} set={set} {...setActions} />
+        ))}
+      </ol>
+      <PlanEditor
+        item={item}
+        open={editor}
+        onOpen={setEditor}
+        onSwap={(id) => onSwap(item, id)}
+        onEdit={(edit) => onEdit(item, edit)}
+      />
+    </>
   )
 }
 
