@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import type { ExerciseId, ExerciseToShow, RepRange, SetToShow, WorkoutToShow } from '../rules'
+import type { Edit, ExerciseId, ExerciseToShow, RepRange, SetToShow, WorkoutToShow } from '../rules'
+import { PlanEditor } from './PlanEditor'
 import { Stepper } from './Stepper'
 
 type SetActions = {
@@ -8,7 +9,13 @@ type SetActions = {
   onToggleSet: (item: ExerciseToShow, set: SetToShow) => void
 }
 
-type WorkoutScreenProps = SetActions & {
+/** Each resolves to whether the change was saved. */
+type PlanActions = {
+  onSwap: (item: ExerciseToShow, id: ExerciseId) => Promise<boolean>
+  onEdit: (item: ExerciseToShow, edit: Edit) => Promise<boolean>
+}
+
+type WorkoutScreenProps = SetActions & PlanActions & {
   workout: WorkoutToShow
   openId: ExerciseId | null
   /** Changes to bring the open exercise into view again. */
@@ -25,7 +32,7 @@ export function WorkoutScreen({
   onOpen,
   onFinish,
   onNext,
-  ...setActions
+  ...actions
 }: WorkoutScreenProps) {
   return (
     <>
@@ -48,7 +55,7 @@ export function WorkoutScreen({
                 open={open}
                 scrollRequest={scrollRequest}
                 onToggle={() => onOpen(open ? null : id)}
-                {...setActions}
+                {...actions}
               />
             )
           })}
@@ -68,14 +75,14 @@ export function WorkoutScreen({
   )
 }
 
-type ExerciseRowProps = SetActions & {
+type ExerciseRowProps = SetActions & PlanActions & {
   item: ExerciseToShow
   open: boolean
   scrollRequest: number
   onToggle: () => void
 }
 
-function ExerciseRow({ item, open, scrollRequest, onToggle, ...setActions }: ExerciseRowProps) {
+function ExerciseRow({ item, open, scrollRequest, onToggle, onSwap, onEdit, ...setActions }: ExerciseRowProps) {
   const { exercise, sets, reason } = item
   const row = useRef<HTMLDivElement>(null)
 
@@ -101,6 +108,7 @@ function ExerciseRow({ item, open, scrollRequest, onToggle, ...setActions }: Exe
               <SetRow key={set.number} item={item} set={set} {...setActions} />
             ))}
           </ol>
+          <PlanEditor item={item} onSwap={(id) => onSwap(item, id)} onEdit={(edit) => onEdit(item, edit)} />
         </>
       )}
     </div>

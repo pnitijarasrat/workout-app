@@ -214,15 +214,18 @@ const alternatives: Partial<Record<ExerciseId, ExerciseId[]>> = {
   'one-leg-calf-raise': ['heel-off-step-calf-raise', 'two-leg-calf-raise'],
 }
 
-/** The alternatives that are easier than the exercise itself, for when there is no lighter weight. */
-const easierAlternatives: Partial<Record<ExerciseId, ExerciseId>> = {
-  'push-up': 'hands-raised-push-up',
-  'one-leg-calf-raise': 'two-leg-calf-raise',
+/** Easier exercises for when there is no lighter weight, the closest first. */
+const easierAlternatives: Partial<Record<ExerciseId, ExerciseId[]>> = {
+  'push-up': ['hands-raised-push-up'],
+  'feet-raised-push-up': ['push-up', 'hands-raised-push-up'],
+  'one-leg-calf-raise': ['two-leg-calf-raise'],
+  'heel-off-step-calf-raise': ['two-leg-calf-raise'],
 }
 
-export function easierSwap(id: ExerciseId): Exercise | undefined {
-  const easier = easierAlternatives[id]
-  return easier && getExercise(easier)
+/** The closest easier exercise among those on offer. */
+export function easierSwap(id: ExerciseId, offered: Exercise[]): Exercise | undefined {
+  const easierId = easierAlternatives[id]?.find((easier) => offered.some((exercise) => exercise.id === easier))
+  return easierId && getExercise(easierId)
 }
 
 export function swapAlternatives(id: ExerciseId): Exercise[] {

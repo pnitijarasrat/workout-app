@@ -6,3 +6,8 @@ const heaviestKg = 24
 export function stepWeight(weightKg: number, step: 1 | -1): number {
   return Math.min(heaviestKg, Math.max(lightestKg, weightKg + step * weightStepKg))
 }
+
+/** The nearest step at or below a weight. */
+export function roundDownWeight(weightKg: number): number {
+  return Math.floor(weightKg / weightStepKg) * weightStepKg
+}

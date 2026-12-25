@@ -5,11 +5,12 @@ import { lastWorkout, type SavedData, type SavedSet, type Target } from './log'
 import {
   description,
   effortCue,
+  type Place,
   type PlannedExercise,
-  plan,
   type WorkoutKey,
   warmUp,
 } from './plan'
+import { type Edit, exercisesFor, latestIn, planFor, sameEdit } from './planChanges'
 import { type ExerciseTargets, targetsFor } from './progression'
 
 export type SetToShow = {
@@ -23,10 +24,17 @@ export type SetToShow = {
 }
 
 export type ExerciseToShow = {
+  place: Place
   exercise: Exercise
   sets: SetToShow[]
   /** Why the targets are what they are. */
   reason: string
+  /** What it can be swapped for, including the way back to the original. */
+  swaps: Exercise[]
+  /** The sets and rep range as last changed, to edit from. */
+  edit: Edit
+  /** A change to this place that starts next time, or null if there is none. */
+  nextTime: ({ exercise: Exercise } & Edit) | null
 }
 
 export type WorkoutToShow = {
@@ -79,10 +87,11 @@ export function workoutToShow(
     effortCue,
     status: !current ? 'not started' : current.endedAt === null ? 'in progress' : 'ended',
     next: other(key),
-    supersets: plan[key].map((superset) =>
-      superset.map((planned) =>
-        showExercise(planned, targetsFor(before, planned, day), logged, drafts[planned.exerciseId] ?? {}),
-      ),
+    supersets: planFor(saved, key, current?.id ?? null).map((superset) =>
+      superset.map((planned) => ({
+        ...showExercise(planned, targetsFor(before, planned, day), logged, drafts[planned.exerciseId] ?? {}),
+        ...showChanges(planned, latestIn(saved, planned.place)),
+      })),
     ),
   }
 }
@@ -92,7 +101,7 @@ function showExercise(
   targets: ExerciseTargets,
   logged: SavedSet[],
   drafts: Record<number, Draft>,
-): ExerciseToShow {
+): Pick<ExerciseToShow, 'exercise' | 'sets' | 'reason'> {
   const sets: SetToShow[] = []
   let carriedKg = targets.weightKg
   for (let number = 1; number <= setCount; number++) {
@@ -108,6 +117,20 @@ function showExercise(
     if (weightKg !== target.weightKg || weightKg !== targets.weightKg) carriedKg = weightKg
   }
   return { exercise: getExercise(exerciseId), sets, reason: targets.reason }
+}
+
+function showChanges(
+  now: PlannedExercise,
+  latest: PlannedExercise,
+): Pick<ExerciseToShow, 'place' | 'swaps' | 'edit' | 'nextTime'> {
+  const { place, exerciseId, setCount, repRange } = latest
+  const isNow = now.exerciseId === exerciseId && sameEdit(now, latest)
+  return {
+    place,
+    swaps: exercisesFor(place).filter(({ id }) => id !== exerciseId),
+    edit: { setCount, repRange },
+    nextTime: isNow ? null : { exercise: getExercise(exerciseId), setCount, repRange },
+  }
 }
 
 /** Moves a set's weight one step, and takes the later sets to the same weight. */

@@ -273,3 +273,83 @@ test('the app asks for persistent storage on first use', async ({ page }) => {
 
   await expect(page.locator('html')).toHaveAttribute('data-asked-to-persist', 'yes')
 })
+
+test('swapping an exercise replaces it, keeps it open, and lasts after reopening', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await page.getByRole('button', { name: 'Swap' }).click()
+  const swaps = page.getByRole('group', { name: 'Swap Goblet squat' }).getByRole('button')
+  await expect(swaps).toHaveText(['Two-dumbbell squat', 'Reverse lunge', 'Cancel'])
+  await expect(swaps.last()).toBeInViewport({ ratio: 1 })
+  await swaps.filter({ hasText: 'Reverse lunge' }).click()
+
+  await expect(page.getByRole('list', { name: 'Reverse lunge sets' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Goblet squat/ })).toHaveCount(0)
+
+  await page.reload()
+  await page.getByRole('button', { name: /Reverse lunge/ }).click()
+  await page.getByRole('button', { name: 'Swap' }).click()
+  await page.getByRole('button', { name: 'Goblet squat original' }).click()
+  await expect(page.getByRole('list', { name: 'Goblet squat sets' })).toBeVisible()
+})
+
+test('editing sets and reps applies now, or next time once a set is logged', async ({ page }) => {
+  await page.goto('./')
+  const squat = page.getByRole('button', { name: /Goblet squat.*kg/ })
+  await squat.click()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'More sets' }).click()
+  await page.getByRole('button', { name: 'Lower top' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(squat).toContainText('4 × 10-19, 10 kg')
+
+  await setBox(page, 'Goblet squat', 1).click()
+  await expect(page.getByRole('list', { name: 'Lateral raise sets' })).toBeVisible()
+  await squat.click()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Fewer sets' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('From next time: Goblet squat, 3 × 10-19')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')).toHaveCount(4)
+})
+
+test('data saved before the plan could change still opens', async ({ page }) => {
+  // An empty page at the app's address, to save data before the app starts.
+  await page.route('**/old-data', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
+  await page.goto('./old-data')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('workout-app', 2)
+        request.onupgradeneeded = () => {
+          const db = request.result
+          db.createObjectStore('workouts', { keyPath: 'id' })
+          db.createObjectStore('sets', { keyPath: ['workoutId', 'exerciseId', 'number'] })
+          db.createObjectStore('settings')
+          db.createObjectStore('appState')
+          const { transaction } = request
+          const startedAt = Date.now()
+          const day = new Date(startedAt + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+          transaction!.objectStore('workouts').put({ id: 'old', key: 'A', day, startedAt, endedAt: null })
+          transaction!.objectStore('sets').put({
+            workoutId: 'old',
+            exerciseId: 'goblet-squat',
+            number: 1,
+            weightKg: 10,
+            reps: 12,
+            target: { weightKg: 10, reps: null, repRange: { min: 10, max: 20 } },
+          })
+        }
+        request.onsuccess = () => {
+          request.result.close()
+          resolve()
+        }
+        request.onerror = () => reject(request.error)
+      }),
+  )
+  await page.goto('./')
+
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await expect(page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')).toHaveCount(3)
+  await expect(setBox(page, 'Goblet squat', 1)).toBeChecked()
+})
