@@ -15,6 +15,10 @@ export const allWeekdays = [
 ] as const
 export type Weekday = (typeof allWeekdays)[number]
 
+/** Adds a weekday, or takes it out, in the order of the week. */
+export const toggleWeekday = (weekdays: Weekday[], toggled: Weekday): Weekday[] =>
+  allWeekdays.filter((day) => weekdays.includes(day) !== (day === toggled))
+
 const dayStartsAtHour = 3
 
 /** Reads the parts of the local date and time at a moment. */

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { allWeekdays, type ReminderDraft, reminderProblem } from '../rules'
+import { type ReminderDraft, reminderProblem, toggleWeekday } from '../rules'
+import { WeekdayPicker } from './WeekdayPicker'
 
 type ReminderFormProps = {
   /** What is being edited, or null for a new reminder. */
@@ -54,23 +55,11 @@ export function ReminderForm({ existing, draft, onChange, saving, onSave, onCanc
             onChange={(event) => change({ name: event.target.value })}
           />
         </label>
-        <div role="group" aria-label="Days" className="days">
-          {allWeekdays.map((day) => (
-            <button
-              key={day}
-              type="button"
-              aria-label={day}
-              aria-pressed={weekdays.includes(day)}
-              onClick={() =>
-                change({
-                  weekdays: allWeekdays.filter((other) => weekdays.includes(other) !== (other === day)),
-                })
-              }
-            >
-              {day[0]}
-            </button>
-          ))}
-        </div>
+        <WeekdayPicker
+          label="Days"
+          chosen={weekdays}
+          onToggle={(day) => change({ weekdays: toggleWeekday(weekdays, day) })}
+        />
         <div role="group" aria-label="Times">
           {times.map(({ id, time }, index) => (
             <div key={index} className="time">

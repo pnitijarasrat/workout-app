@@ -30,6 +30,7 @@ import {
   keepLogged,
   logSet,
   nextExercise,
+  nextWorkoutToShow,
   openingTab,
   restToShow,
   type SavedData,
@@ -41,6 +42,7 @@ import {
   type Tab,
   tabs,
   toggleRow,
+  toggleTrainingDay,
   unlogSet,
   type WorkoutKey,
   workoutBefore,
@@ -50,6 +52,7 @@ import type { WeighInActions } from './screens/BodyWeight'
 import { ChecklistScreen, type OpenReminder } from './screens/ChecklistScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { RestBar } from './screens/RestBar'
+import { SettingsScreen } from './screens/SettingsScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { prepareSound } from './sound'
 import { useNow } from './useNow'
@@ -61,7 +64,7 @@ import { useTimeZoneRecord } from './useTimeZoneRecord'
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function App() {
-  const { saved, openFailed, open, saveFailed, act, record } = useSavedData()
+  const { saved, openFailed, open, ...rest } = useSavedData()
 
   if (openFailed) {
     return (
@@ -73,16 +76,16 @@ export function App() {
       </div>
     )
   }
-  return saved && <Tabs saved={saved} saveFailed={saveFailed} act={act} record={record} />
+  return saved && <Tabs saved={saved} {...rest} />
 }
 
-type TabsProps = { saved: SavedData } & Pick<ReturnType<typeof useSavedData>, 'saveFailed' | 'act' | 'record'>
+type TabsProps = { saved: SavedData } & Omit<ReturnType<typeof useSavedData>, 'saved' | 'openFailed' | 'open'>
 
-function Tabs({ saved, saveFailed, act, record }: TabsProps) {
+function Tabs({ saved, saveFailed, storageGranted, act, record }: TabsProps) {
   const now = useNow(saved.rest && saved.rest.endsAt > Date.now() ? 250 : 10_000)
   const [tab, setTab] = useState<Tab>(() => openingTab(saved, now, localTimeZone()))
-  /** History covers either tab, until a tab is tapped. */
-  const [historyOpen, setHistoryOpen] = useState(false)
+  /** Covers either tab, until a tab is tapped. */
+  const [cover, setCover] = useState<'History' | 'Settings' | null>(null)
   // Kept here so they survive a visit to the other tab.
   const [openId, setOpenId] = useState<ExerciseId | null>(null)
   const [scrollRequest, setScrollRequest] = useState(0)
@@ -186,7 +189,7 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
 
   function showTab(name: Tab) {
     setTab(name)
-    setHistoryOpen(false)
+    setCover(null)
   }
 
   function goTo(id: ExerciseId) {
@@ -195,24 +198,46 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
     setScrollRequest((count) => count + 1)
   }
 
+  const restSettings = {
+    settings: saved.settings,
+    onChangeLength: (step: 1 | -1) => void act((data) => changeRestLength(data, step)),
+    onSetBeep: (beep: boolean) => {
+      prepareSound()
+      void act((data) => setBeep(data, beep))
+    },
+  }
+
   return (
     <div className="app">
-      <main key={historyOpen ? 'History' : tab}>
-        {!historyOpen && (
-          <button type="button" className="history-button" aria-label="History" onClick={() => setHistoryOpen(true)}>
-            <HistoryIcon />
-          </button>
+      <main key={cover ?? tab}>
+        {!cover && (
+          <div className="cover-buttons">
+            <button type="button" aria-label="History" onClick={() => setCover('History')}>
+              <HistoryIcon />
+            </button>
+            <button type="button" aria-label="Settings" onClick={() => setCover('Settings')}>
+              <SettingsIcon />
+            </button>
+          </div>
         )}
-        {historyOpen ? (
+        {cover === 'History' ? (
           <HistoryScreen
             history={historyToShow(saved, now, localTimeZone())}
             onCorrect={correct}
             weighInActions={weighInActions}
-            onClose={() => setHistoryOpen(false)}
+            onClose={() => setCover(null)}
+          />
+        ) : cover === 'Settings' ? (
+          <SettingsScreen
+            {...restSettings}
+            onToggleTrainingDay={(day) => act((data) => toggleTrainingDay(data, day))}
+            storageGranted={storageGranted}
+            onClose={() => setCover(null)}
           />
         ) : tab === 'Workout' ? (
           <WorkoutScreen
             workout={workout}
+            next={nextWorkoutToShow(saved, workout, now, localTimeZone())}
             openId={openId}
             scrollRequest={scrollRequest}
             onOpen={setOpenId}
@@ -247,15 +272,10 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
       {rest && (
         <RestBar
           rest={rest}
-          settings={saved.settings}
+          {...restSettings}
           onAdd={() => act((data) => addRest(data, new Date()))}
           onEnd={() => act(endRest)}
           onGoTo={goTo}
-          onChangeLength={(step) => act((data) => changeRestLength(data, step))}
-          onSetBeep={(beep) => {
-            prepareSound()
-            void act((data) => setBeep(data, beep))
-          }}
         />
       )}
       <nav>
@@ -265,7 +285,7 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
             <button
               key={name}
               type="button"
-              aria-current={name === tab && !historyOpen ? 'page' : undefined}
+              aria-current={name === tab && !cover ? 'page' : undefined}
               aria-label={due > 0 ? `${name}, ${due} due` : undefined}
               onClick={() => showTab(name)}
             >
@@ -284,6 +304,17 @@ function HistoryIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 4v5h5M4.6 9A8.5 8.5 0 1 1 3.5 13M12 8v4.5l3 2" />
+    </svg>
+  )
+}
+
+/** A gear with eight teeth. */
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="6.5" />
+      <path d="M12 5.5V3M12 21v-2.5M5.5 12H3M21 12h-2.5M7.4 7.4 5.6 5.6M18.4 18.4l-1.8-1.8M7.4 16.6l-1.8 1.8M18.4 5.6l-1.8 1.8" />
     </svg>
   )
 }

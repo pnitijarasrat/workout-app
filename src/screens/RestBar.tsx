@@ -1,48 +1,23 @@
 import { useState } from 'react'
-import type { ExerciseId, RestToShow, Settings } from '../rules'
-import { Stepper } from './Stepper'
+import type { ExerciseId, RestToShow } from '../rules'
+import { RestSettings, type RestSettingsProps } from './RestSettings'
 
-type RestBarProps = {
+type RestBarProps = RestSettingsProps & {
   rest: RestToShow
-  settings: Settings
   onAdd: () => void
   /** Skips the rest, or dismisses "Rest done". */
   onEnd: () => void
   onGoTo: (id: ExerciseId) => void
-  onChangeLength: (step: 1 | -1) => void
-  onSetBeep: (beep: boolean) => void
 }
 
-export function RestBar({ rest, settings, onAdd, onEnd, onGoTo, onChangeLength, onSetBeep }: RestBarProps) {
+export function RestBar({ rest, onAdd, onEnd, onGoTo, ...restSettings }: RestBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <section className="rest" aria-label="Rest">
       {settingsOpen && (
         <div className="rest-settings">
-          <div className="setting">
-            <span>Usual rest</span>
-            <Stepper
-              value={settings.restSeconds}
-              unit="s"
-              less="Shorter rest"
-              more="Longer rest"
-              onStep={onChangeLength}
-            />
-          </div>
-          <div className="setting">
-            <span>Beep</span>
-            <button
-              type="button"
-              className="setting-button"
-              role="switch"
-              aria-checked={settings.beep}
-              aria-label="Beep"
-              onClick={() => onSetBeep(!settings.beep)}
-            >
-              {settings.beep ? 'On' : 'Off'}
-            </button>
-          </div>
+          <RestSettings {...restSettings} />
           <div className="setting">
             <small>A new length starts from the next rest.</small>
             <button type="button" className="setting-button" onClick={() => setSettingsOpen(false)}>

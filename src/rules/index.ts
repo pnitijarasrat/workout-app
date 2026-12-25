@@ -13,7 +13,7 @@ export {
   type SavedTick,
   toggleRow,
 } from './checklist'
-export { allWeekdays, dayOf, type Weekday } from './day'
+export { allWeekdays, dayOf, toggleWeekday, type Weekday } from './day'
 export { type Exercise, type ExerciseId, allExercises, swapAlternatives } from './exercises'
 export {
   changeCorrection,
@@ -45,8 +45,9 @@ export { changeEdit, type Edit, type EditPart, editExercise, type SavedPlanChang
 export { type Answer, answerPrompt, keepAllGoing, type Prompt, type SavedAnswer, stallTimes } from './prompts'
 export type { ReminderCount } from './reminderCounts'
 export { addRest, endRest, type RestToShow, restToShow, type SavedRest } from './rest'
-export { changeRestLength, defaultSettings, setBeep, type Settings } from './settings'
+export { changeRestLength, defaultSettings, setBeep, type Settings, toggleTrainingDay } from './settings'
 export { type SavedTimeZone, seeTimeZone } from './timeZones'
+export { type NextWorkoutToShow, nextWorkoutToShow } from './trainingDays'
 export {
   addWeighIn,
   type BodyWeightToShow,

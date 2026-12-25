@@ -59,10 +59,14 @@ main {
   overflow-y: auto;
 }
 
-.history-button {
+.cover-buttons {
   position: absolute;
   top: 24px;
   right: 8px;
+  display: flex;
+}
+
+.cover-buttons button {
   display: grid;
   width: 48px;
   height: 48px;
@@ -70,7 +74,7 @@ main {
   color: var(--accent);
 }
 
-.history-button svg {
+.cover-buttons svg {
   width: 26px;
   fill: none;
   stroke: currentColor;
@@ -89,6 +93,12 @@ h1 {
   font-size: 34px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.next {
+  margin-top: 12px;
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .note {
@@ -316,6 +326,10 @@ h2 {
   font-weight: 600;
 }
 
+.training-days .days {
+  padding: 0 20px 10px;
+}
+
 .time {
   display: flex;
   align-items: center;
@@ -524,6 +538,11 @@ h2 {
   justify-content: space-between;
   min-height: 48px;
   padding: 0 8px 0 20px;
+}
+
+.setting .status {
+  padding-right: 12px;
+  font-weight: 600;
 }
 
 .setting-button {
