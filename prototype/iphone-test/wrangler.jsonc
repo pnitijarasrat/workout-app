@@ -1,0 +1,11 @@
+// THROWAWAY test for issue #11. Delete with: npx wrangler@4 delete
+{
+  "name": "iphone-behaviour-test",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public" },
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "SENDER", "class_name": "Sender" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sender"] }]
+}
