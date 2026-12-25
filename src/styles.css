@@ -531,6 +531,21 @@ h2 {
   text-align: center;
 }
 
+.update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.update button {
+  min-height: 48px;
+  padding: 0 20px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .save-failed {
   padding: 14px 20px;
   border-top: 1px solid var(--rule);

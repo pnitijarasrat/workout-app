@@ -64,6 +64,7 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { shareJson } from './shareFile'
 import { prepareSound } from './sound'
+import { useAppUpdate } from './useAppUpdate'
 import { useNow } from './useNow'
 import { useRestBeep } from './useRestBeep'
 import { useSavedData } from './useSavedData'
@@ -74,6 +75,7 @@ const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function App() {
   const { saved, openFailed, open, replacements, replace, ...actions } = useSavedData()
+  const update = useAppUpdate()
   const importBackup = (backup: Backup) => replace((onPhone) => restoreBackup(backup, onPhone))
 
   if (openFailed) {
@@ -84,6 +86,7 @@ export function App() {
           Try again
         </button>
         <ImportBackup onPhone={null} timeZone={localTimeZone()} onImport={importBackup} />
+        {update.ready && <UpdateReady onUpdate={update.apply} />}
       </div>
     )
   }
@@ -95,6 +98,7 @@ export function App() {
         saved={saved}
         onImport={importBackup}
         onErase={() => replace(() => noData)}
+        update={update}
         {...actions}
       />
     )
@@ -106,9 +110,10 @@ type TabsProps = {
   /** Each resolves to whether it was saved. */
   onImport: (backup: Backup) => Promise<boolean>
   onErase: () => Promise<boolean>
+  update: ReturnType<typeof useAppUpdate>
 } & Pick<ReturnType<typeof useSavedData>, 'saveFailed' | 'storageGranted' | 'act' | 'record'>
 
-function Tabs({ saved, onImport, onErase, saveFailed, storageGranted, act, record }: TabsProps) {
+function Tabs({ saved, onImport, onErase, update, saveFailed, storageGranted, act, record }: TabsProps) {
   const now = useNow(saved.rest && saved.rest.endsAt > Date.now() ? 250 : 10_000)
   const [tab, setTab] = useState<Tab>(() => openingTab(saved, now, localTimeZone()))
   /** Covers either tab, until a tab is tapped. */
@@ -317,6 +322,7 @@ function Tabs({ saved, onImport, onErase, saveFailed, storageGranted, act, recor
           />
         )}
       </main>
+      {update.ready && <UpdateReady onUpdate={update.apply} />}
       {saveFailed && (
         <p className="save-failed" role="alert">
           Couldn't save. Try again.
@@ -353,6 +359,17 @@ function Tabs({ saved, onImport, onErase, saveFailed, storageGranted, act, recor
           )
         })}
       </nav>
+    </div>
+  )
+}
+
+function UpdateReady({ onUpdate }: { onUpdate: () => void }) {
+  return (
+    <div className="update" role="status">
+      <span>Update ready</span>
+      <button type="button" onClick={onUpdate}>
+        Update
+      </button>
     </div>
   )
 }
