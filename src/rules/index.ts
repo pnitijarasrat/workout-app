@@ -18,13 +18,13 @@ export { type Exercise, type ExerciseId, allExercises, swapAlternatives } from '
 export {
   changeCorrection,
   type Correction,
-  type CorrectionPart,
   correctSet,
   type ExerciseProgress,
   type HistoryToShow,
   historyToShow,
   type PastWorkout,
   type ProgressPoint,
+  type SetPart,
 } from './history'
 export {
   applyChange,

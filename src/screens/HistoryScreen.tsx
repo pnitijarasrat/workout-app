@@ -8,7 +8,7 @@ import {
   type SavedSet,
 } from '../rules'
 import { ProgressLine } from './ProgressLine'
-import { Stepper } from './Stepper'
+import { SetSteppers } from './SetSteppers'
 
 /** Resolves to whether the correction was saved. */
 type OnCorrect = (set: SavedSet, correction: Correction) => Promise<boolean>
@@ -97,46 +97,33 @@ function Row({ name, summary, open, onToggle, children }: RowProps) {
 }
 
 function WorkoutDetails({ workout, onCorrect }: { workout: PastWorkout; onCorrect: OnCorrect }) {
-  return workout.exercises.map(({ exercise, sets }) => (
+  return workout.exercises.map(({ exercise, sets, canCorrect }) => (
     <div key={exercise.id}>
       <h4>{exercise.name}</h4>
       <ol className="past-sets" aria-label={`${exercise.name} sets`}>
         {sets.map((set) => (
-          <PastSet key={set.number} set={set} onCorrect={onCorrect} />
+          <PastSet key={set.number} set={set} canCorrect={canCorrect} onCorrect={onCorrect} />
         ))}
       </ol>
+      {!canCorrect && <p className="cue">You can correct these once the workout in progress ends.</p>}
     </div>
   ))
 }
 
-function PastSet({ set, onCorrect }: { set: SavedSet; onCorrect: OnCorrect }) {
+type PastSetProps = { set: SavedSet; canCorrect: boolean; onCorrect: OnCorrect }
+
+function PastSet({ set, canCorrect, onCorrect }: PastSetProps) {
   const [correction, setCorrection] = useState<Correction | null>(null)
   const { weightKg, reps } = correction ?? set
-  const step = (part: 'weight' | 'reps') => (by: 1 | -1) =>
-    setCorrection((current) => current && changeCorrection(current, part, by))
 
   return (
     <li>
       <span className="number">{set.number}</span>
-      {weightKg === null ? (
-        <span />
-      ) : (
-        <Stepper
-          value={weightKg}
-          unit="kg"
-          less="Less weight"
-          more="More weight"
-          fixed={!correction}
-          onStep={step('weight')}
-        />
-      )}
-      <Stepper
-        value={reps}
-        unit="reps"
-        less="Fewer reps"
-        more="More reps"
+      <SetSteppers
+        weightKg={weightKg}
+        reps={reps}
         fixed={!correction}
-        onStep={step('reps')}
+        onStep={(part, step) => setCorrection((current) => current && changeCorrection(current, part, step))}
       />
       {correction ? (
         <div className="correcting">
@@ -154,14 +141,16 @@ function PastSet({ set, onCorrect }: { set: SavedSet; onCorrect: OnCorrect }) {
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          className="setting-button"
-          aria-label={`Correct set ${set.number}`}
-          onClick={() => setCorrection({ weightKg, reps })}
-        >
-          Correct
-        </button>
+        canCorrect && (
+          <button
+            type="button"
+            className="setting-button"
+            aria-label={`Correct set ${set.number}`}
+            onClick={() => setCorrection({ weightKg, reps })}
+          >
+            Correct
+          </button>
+        )
       )}
     </li>
   )

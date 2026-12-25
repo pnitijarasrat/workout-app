@@ -10,11 +10,12 @@ import {
   changeWeight,
   type ChecklistRow,
   checklistToShow,
+  type Correction,
+  correctSet,
   deleteReminder,
   type Drafts,
   type Edit,
   editableReminders,
-  correctSet,
   editExercise,
   editReminder,
   endRest,
@@ -29,6 +30,7 @@ import {
   openingTab,
   restToShow,
   type SavedData,
+  type SavedSet,
   seeTimeZone,
   setBeep,
   type SetToShow,
@@ -142,6 +144,13 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
     if (after && choice === 'lighter') setDrafts((current) => ({ ...current, [item.exercise.id]: {} }))
   }
 
+  async function correct(set: SavedSet, correction: Correction) {
+    const after = await act((data) => correctSet(data, set, correction))
+    // Numbers set by hand before the correction would hide the new targets.
+    if (after) setDrafts((current) => ({ ...current, [set.exerciseId]: {} }))
+    return after !== null
+  }
+
   async function changeReminder(action: (data: SavedData, time: Date, timeZone: string) => Change) {
     // Read at the tap, as the save can wait for others.
     const time = new Date()
@@ -184,7 +193,7 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
         {historyOpen ? (
           <HistoryScreen
             history={historyToShow(saved, now, localTimeZone())}
-            onCorrect={async (set, correction) => (await act((data) => correctSet(data, set, correction))) !== null}
+            onCorrect={correct}
             onClose={() => setHistoryOpen(false)}
           />
         ) : tab === 'Workout' ? (

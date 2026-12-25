@@ -1,7 +1,7 @@
 import { type Day, daysBetween } from './day'
 import { roundDownWeight, stepWeight, weightStepKg } from './dumbbell'
 import { easierSwap, type Exercise, type ExerciseId, getExercise, harderSwap } from './exercises'
-import type { SavedData, SavedSet } from './log'
+import { type SavedData, type SavedSet, setsOf } from './log'
 import type { PlannedExercise, RepRange } from './plan'
 import { type Prompt, type SavedAnswer, stallTimes } from './prompts'
 import { exercisesFor, heldBefore, sameRange } from './planChanges'
@@ -94,9 +94,7 @@ function progressFor(saved: SavedData, planned: PlannedExercise, day: Day): Prog
   let progress: Progress | null = null
   let last: LastTime | null = null
   for (const workout of saved.workouts.toSorted((a, b) => a.startedAt - b.startedAt)) {
-    const done = saved.sets
-      .filter((set) => set.workoutId === workout.id && set.exerciseId === exerciseId)
-      .toSorted((a, b) => a.number - b.number)
+    const done = setsOf(saved, workout.id, exerciseId)
     if (done.length === 0) continue
     // The sets and rep range it had then, which the plan may have changed since.
     const { setCount, target } = done[0]!

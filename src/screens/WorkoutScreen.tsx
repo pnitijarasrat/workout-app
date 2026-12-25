@@ -11,7 +11,7 @@ import {
 } from '../rules'
 import { type OpenEditor, PlanEditor } from './PlanEditor'
 import { PromptNote } from './PromptNote'
-import { Stepper } from './Stepper'
+import { SetSteppers } from './SetSteppers'
 
 type SetActions = {
   onChangeWeight: (item: ExerciseToShow, number: number, step: 1 | -1) => void
@@ -172,25 +172,11 @@ function SetRow({ item, set, onChangeWeight, onChangeReps, onToggleSet }: SetRow
   return (
     <li>
       <span className="number">{number}</span>
-      {weightKg === null ? (
-        <span />
-      ) : (
-        <Stepper
-          value={weightKg}
-          unit="kg"
-          less="Less weight"
-          more="More weight"
-          fixed={logged}
-          onStep={(step) => onChangeWeight(item, number, step)}
-        />
-      )}
-      <Stepper
-        value={reps}
-        unit="reps"
-        less="Fewer reps"
-        more="More reps"
+      <SetSteppers
+        weightKg={weightKg}
+        reps={reps}
         fixed={logged}
-        onStep={(step) => onChangeReps(item, number, step)}
+        onStep={(part, step) => (part === 'weight' ? onChangeWeight : onChangeReps)(item, number, step)}
       />
       <button
         type="button"

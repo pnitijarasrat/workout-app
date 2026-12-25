@@ -90,7 +90,7 @@ test('correcting a set in an earlier workout recalculates later targets', () => 
   expect(targetsOf(corrected, 'floor-press', tuesday)).toEqual([[10, 8], [10, 8], [10, 8]])
 })
 
-test('correcting a set keeps the target it was shown with, and leaves the rest and other sets alone', () => {
+test('correcting a set keeps the target it was shown with, and changes nothing else', () => {
   const saved = train(noData, friday, { 'goblet-squat': [[10, 12], [10, 11]] })
   const [first, second] = saved.sets
 
@@ -99,7 +99,7 @@ test('correcting a set keeps the target it was shown with, and leaves the rest a
   expect(corrected.sets).toHaveLength(2)
   expect(corrected.sets).toContainEqual({ ...first!, weightKg: 12, reps: 13 })
   expect(corrected.sets).toContainEqual(second)
-  expect(corrected.workouts).toEqual(saved.workouts)
+  expect({ ...corrected, sets: [] }).toEqual({ ...saved, sets: [] })
 })
 
 test('a set that has since been unticked is not brought back by a correction', () => {
@@ -157,4 +157,17 @@ test("a bodyweight exercise's line is its reps", () => {
   saved = train(saved, thursday, { 'push-up': [[null, 40]] })
 
   expect(progressOf(saved, 'push-up', thursday).points.map(({ level }) => level)).toEqual([10, 40])
+})
+
+test('sets of an exercise under way wait to be corrected, so that its targets stay fixed during the workout', () => {
+  const past = train(noData, friday, { 'romanian-deadlift': [[10, 15], [10, 15], [10, 5]], curl: [[4, 12]] })
+  const canCorrect = (saved: SavedData) =>
+    historyToShow(saved, sunday, zone).workouts.at(-1)!.exercises.map((item) => [item.exercise.name, item.canCorrect])
+  expect(canCorrect(past)).toEqual([['Romanian deadlift', true], ['Curl', true]])
+
+  const underWay = start(past, sunday, { 'romanian-deadlift': [[10, 15]] })
+  expect(canCorrect(underWay)).toEqual([['Romanian deadlift', false], ['Curl', true]])
+
+  const ended = applyChange(underWay, finishWorkout(underWay, workoutToShow(underWay, sunday, zone), sunday))
+  expect(canCorrect(ended)).toEqual([['Romanian deadlift', true], ['Curl', true]])
 })

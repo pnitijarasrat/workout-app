@@ -1,7 +1,7 @@
 import type { Day } from './day'
 import { stepWeight, weightStepKg } from './dumbbell'
 import { allExercises, type Exercise, getExercise } from './exercises'
-import { type Change, type SavedData, type SavedSet, type SavedWorkout, sameSet, type SetKey } from './log'
+import { type Change, type SavedData, type SavedSet, type SavedWorkout, sameSet, type SetKey, setsOf } from './log'
 import { planFor } from './planChanges'
 import { mostReps, weightUsed } from './progression'
 import { stepReps, workoutToShow } from './workout'
@@ -10,6 +10,11 @@ export type PastExercise = {
   exercise: Exercise
   /** In the order of their numbers. Sets that were skipped are left out. */
   sets: SavedSet[]
+  /**
+   * False while the exercise is under way in the current workout, whose targets
+   * must stay fixed until it ends.
+   */
+  canCorrect: boolean
 }
 
 export type PastWorkout = {
@@ -47,11 +52,12 @@ export type HistoryToShow = {
 /** Everything done before now. A workout in progress is left out until it ends. */
 export function historyToShow(saved: SavedData, now: Date, timeZone: string): HistoryToShow {
   const current = workoutToShow(saved, now, timeZone)
+  const inProgressId = current.status === 'in progress' ? current.id : null
   const past = saved.workouts
-    .filter(({ id }) => current.status !== 'in progress' || id !== current.id)
+    .filter(({ id }) => id !== inProgressId)
     .toSorted((a, b) => a.startedAt - b.startedAt)
   return {
-    workouts: past.map((workout) => showPast(saved, workout)).reverse(),
+    workouts: past.map((workout) => showPast(saved, workout, inProgressId)).reverse(),
     exercises: allExercises()
       .map((exercise) => ({ exercise, points: pointsOf(saved, past, exercise) }))
       .filter(({ points }) => points.length > 0),
@@ -76,25 +82,24 @@ function levelOf(sets: SavedSet[]): number {
   return weightKg === null ? reps : weightKg + weightStepKg * Math.min(1, reps / mostReps)
 }
 
-function showPast(saved: SavedData, { id, key, day }: SavedWorkout): PastWorkout {
+function showPast(saved: SavedData, { id, key, day }: SavedWorkout, inProgressId: string | null): PastWorkout {
   const exercises = planFor(saved, key, id)
     .flat()
-    .map(({ exerciseId }) => ({ exercise: getExercise(exerciseId), sets: setsOf(saved, id, exerciseId) }))
+    .map(({ exerciseId }) => ({
+      exercise: getExercise(exerciseId),
+      sets: setsOf(saved, id, exerciseId),
+      canCorrect: !saved.sets.some((set) => set.workoutId === inProgressId && set.exerciseId === exerciseId),
+    }))
     .filter(({ sets }) => sets.length > 0)
   return { id, name: `Workout ${key}`, day, exercises }
 }
 
-const setsOf = (saved: SavedData, workoutId: string, exerciseId: Exercise['id']) =>
-  saved.sets
-    .filter((set) => set.workoutId === workoutId && set.exerciseId === exerciseId)
-    .toSorted((a, b) => a.number - b.number)
-
 /** What the user can correct in a logged set. */
 export type Correction = Pick<SavedSet, 'weightKg' | 'reps'>
-export type CorrectionPart = 'weight' | 'reps'
+export type SetPart = 'weight' | 'reps'
 
 /** Moves the weight or reps of a correction one step. */
-export function changeCorrection({ weightKg, reps }: Correction, part: CorrectionPart, step: 1 | -1): Correction {
+export function changeCorrection({ weightKg, reps }: Correction, part: SetPart, step: 1 | -1): Correction {
   return part === 'weight'
     ? { weightKg: weightKg && stepWeight(weightKg, step), reps }
     : { weightKg, reps: stepReps(reps, step) }
