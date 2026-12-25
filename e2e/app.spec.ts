@@ -25,8 +25,9 @@ test('opening the app shows Workout A, and an exercise expands to its cue and se
   await expect(sets).toHaveCount(0)
 })
 
-test('the checklist has its own tab', async ({ page }) => {
+test('the checklist has its own tab, and coming back keeps the exercise open', async ({ page }) => {
   await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
 
   await page.getByRole('button', { name: 'Checklist' }).click()
   await expect(page.getByRole('heading', { name: 'Checklist' })).toBeVisible()
@@ -34,6 +35,7 @@ test('the checklist has its own tab', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Workout', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Goblet squat sets' })).toBeVisible()
 })
 
 test('after the first load, the app reloads and works with no connection', async ({ page }) => {

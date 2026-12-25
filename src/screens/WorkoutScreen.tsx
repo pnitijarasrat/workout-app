@@ -1,14 +1,17 @@
-import { useState } from 'react'
-import type { ExerciseToShow, RepRange, WorkoutToShow } from '../rules'
+import type { ExerciseId, ExerciseToShow, RepRange, WorkoutToShow } from '../rules'
 
-export function WorkoutScreen({ workout }: { workout: WorkoutToShow }) {
-  const [openId, setOpenId] = useState<string | null>(null)
+type WorkoutScreenProps = {
+  workout: WorkoutToShow
+  openId: ExerciseId | null
+  onOpen: (id: ExerciseId | null) => void
+}
 
+export function WorkoutScreen({ workout, openId, onOpen }: WorkoutScreenProps) {
   return (
     <>
       <header>
         <h1>{workout.name}</h1>
-        <p>Full body, about 45 min</p>
+        <p>{workout.description}</p>
         <p className="warm-up">Warm-up: {workout.warmUp}</p>
       </header>
       {workout.supersets.map((superset, index) => (
@@ -22,7 +25,7 @@ export function WorkoutScreen({ workout }: { workout: WorkoutToShow }) {
                 key={id}
                 item={item}
                 open={open}
-                onToggle={() => setOpenId(open ? null : id)}
+                onToggle={() => onOpen(open ? null : id)}
               />
             )
           })}
