@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  addReminder,
   addRest,
   type Answer,
   answerPrompt,
@@ -7,6 +8,8 @@ import {
   changeReps,
   changeRestLength,
   changeWeight,
+  type ChecklistRow,
+  checklistToShow,
   type Drafts,
   type Edit,
   editExercise,
@@ -18,11 +21,16 @@ import {
   keepLogged,
   logSet,
   nextExercise,
+  openingTab,
+  type ReminderDraft,
   restToShow,
   type SavedData,
   setBeep,
   type SetToShow,
   swapExercise,
+  type Tab,
+  tabs,
+  toggleRow,
   unlogSet,
   type WorkoutKey,
   workoutBefore,
@@ -36,8 +44,6 @@ import { useNow } from './useNow'
 import { useRestBeep } from './useRestBeep'
 import { useSavedData } from './useSavedData'
 import { useScreenOn } from './useScreenOn'
-
-const tabs = ['Workout', 'Checklist'] as const
 
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -61,14 +67,17 @@ type TabsProps = { saved: SavedData } & Pick<ReturnType<typeof useSavedData>, 's
 
 function Tabs({ saved, saveFailed, act }: TabsProps) {
   const now = useNow(saved.rest && saved.rest.endsAt > Date.now() ? 250 : 10_000)
-  const [tab, setTab] = useState<(typeof tabs)[number]>('Workout')
-  // Kept here so they survive a visit to the checklist.
+  const [tab, setTab] = useState<Tab>(() => openingTab(saved, now, localTimeZone()))
+  // Kept here so they survive a visit to the other tab.
   const [openId, setOpenId] = useState<ExerciseId | null>(null)
   const [scrollRequest, setScrollRequest] = useState(0)
   const [drafts, setDrafts] = useState<Drafts>({})
   const [leftId, setLeftId] = useState<string | null>(null)
+  const [newReminder, setNewReminder] = useState<ReminderDraft | null>(null)
+  const [addingReminder, setAddingReminder] = useState(false)
 
   const workout = workoutToShow(saved, now, localTimeZone(), drafts, leftId)
+  const checklist = checklistToShow(saved, now, localTimeZone())
   const rest = restToShow(saved, workout, now)
   useRestBeep(rest && saved.rest, saved.settings.beep)
   useScreenOn(workout.status === 'in progress')
@@ -118,6 +127,20 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
     if (after && choice === 'lighter') setDrafts((current) => ({ ...current, [item.exercise.id]: {} }))
   }
 
+  async function saveReminder(draft: ReminderDraft) {
+    // Read at the tap, as the save can wait for others.
+    const time = new Date()
+    setAddingReminder(true)
+    const after = await act(() => addReminder(draft, time, localTimeZone()))
+    setAddingReminder(false)
+    if (after) setNewReminder(null)
+  }
+
+  function toggleReminder(row: ChecklistRow) {
+    const time = new Date()
+    void act(() => toggleRow(checklist, row, time, localTimeZone()))
+  }
+
   function goTo(id: ExerciseId) {
     setTab('Workout')
     setOpenId(id)
@@ -144,7 +167,14 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
             onNext={() => setLeftId(workout.id)}
           />
         ) : (
-          <ChecklistScreen />
+          <ChecklistScreen
+            checklist={checklist}
+            onToggle={toggleReminder}
+            draft={newReminder}
+            onDraft={setNewReminder}
+            adding={addingReminder}
+            onAdd={saveReminder}
+          />
         )}
       </main>
       {saveFailed && (
@@ -167,16 +197,21 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
         />
       )}
       <nav>
-        {tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-current={name === tab ? 'page' : undefined}
-            onClick={() => setTab(name)}
-          >
-            {name}
-          </button>
-        ))}
+        {tabs.map((name) => {
+          const due = name === 'Checklist' ? checklist.dueCount : 0
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-current={name === tab ? 'page' : undefined}
+              aria-label={due > 0 ? `${name}, ${due} due` : undefined}
+              onClick={() => setTab(name)}
+            >
+              {name}
+              {due > 0 && <span className="count">{due}</span>}
+            </button>
+          )
+        })}
       </nav>
     </div>
   )

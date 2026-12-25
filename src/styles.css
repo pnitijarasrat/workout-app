@@ -7,6 +7,7 @@
   --ink-muted: #5d6763;
   --accent: #46685c;
   --rule: #dfe4e1;
+  --control: #7d8984;
 }
 
 * {
@@ -185,15 +186,119 @@ h2 {
   width: 26px;
   height: 26px;
   place-items: center;
-  border: 1.5px solid #7d8984;
+  border: 1.5px solid var(--control);
   border-radius: 5px;
   color: #fff;
   font-weight: 700;
 }
 
-.tick[aria-checked='true'] span {
+.tick[aria-checked='true'] span,
+[aria-checked='true'] .tick span {
   border-color: var(--accent);
   background: var(--accent);
+}
+
+.reminder {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 12px 0 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.reminder .name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reminder time {
+  margin: 0 8px;
+}
+
+.reminder.later {
+  color: var(--ink-muted);
+}
+
+.reminder.later .name {
+  font-weight: 400;
+}
+
+.reminder[aria-checked='true'] {
+  color: var(--ink-muted);
+}
+
+.reminder[aria-checked='true'] .name {
+  text-decoration: line-through;
+}
+
+.reminder-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+/* At 17px, so iOS doesn't zoom in on a tapped field. */
+.reminder-form input {
+  min-width: 130px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--control);
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.reminder-form label input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.reminder-form input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.reminder-form [role='alert'] {
+  font-weight: 600;
+}
+
+.reminder-form [role='group'] > .setting-button,
+.form-buttons {
+  margin-left: -12px;
+}
+
+.days {
+  display: flex;
+  gap: 4px;
+}
+
+.days button {
+  flex: 1;
+  height: 48px;
+  border: 1px solid var(--control);
+  border-radius: 5px;
+  text-align: center;
+}
+
+.days button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.time {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
 }
 
 .action {
@@ -321,4 +426,17 @@ nav button {
 nav button[aria-current] {
   color: var(--ink);
   font-weight: 700;
+}
+
+nav .count {
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
 }

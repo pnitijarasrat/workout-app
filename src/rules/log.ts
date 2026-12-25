@@ -1,3 +1,4 @@
+import { sameReminderVersion, sameTick, type SavedReminder, type SavedTick } from './checklist'
 import { type Day, dayOf } from './day'
 import type { ExerciseId } from './exercises'
 import type { RepRange, WorkoutKey } from './plan'
@@ -46,6 +47,8 @@ export type SavedData = {
   sets: SavedSet[]
   planChanges: SavedPlanChange[]
   answers: SavedAnswer[]
+  reminders: SavedReminder[]
+  ticks: SavedTick[]
   /** Null when there is none. */
   rest: SavedRest | null
   settings: Settings
@@ -56,6 +59,8 @@ export const noData: SavedData = {
   sets: [],
   planChanges: [],
   answers: [],
+  reminders: [],
+  ticks: [],
   rest: null,
   settings: defaultSettings,
 }
@@ -68,6 +73,9 @@ export type Change = {
   deleteSet?: SavedSet
   putPlanChange?: SavedPlanChange
   putAnswers?: SavedAnswer[]
+  putReminder?: SavedReminder
+  putTick?: SavedTick
+  deleteTick?: SavedTick
   /** Null ends the rest. */
   rest?: SavedRest | null
   settings?: Settings
@@ -80,8 +88,8 @@ const sameSet = (a: SetKey, b: SetKey) =>
   a.workoutId === b.workoutId && a.exerciseId === b.exerciseId && a.number === b.number
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
-  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [] } = change
-  const { rest = saved.rest, settings = saved.settings } = change
+  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [], putReminder } = change
+  const { putTick, deleteTick, rest = saved.rest, settings = saved.settings } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
   )
@@ -93,10 +101,16 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
       !(putPlanChange && samePlace(other, putPlanChange) && other.changedAt === putPlanChange.changedAt),
   )
   const answers = saved.answers.filter((other) => !putAnswers.some((answer) => sameAnswer(answer, other)))
+  const reminders = saved.reminders.filter((other) => !(putReminder && sameReminderVersion(other, putReminder)))
+  const ticks = saved.ticks.filter(
+    (tick) => !(putTick && sameTick(tick, putTick)) && !(deleteTick && sameTick(tick, deleteTick)),
+  )
   if (putWorkout) workouts.push(putWorkout)
   if (putSet) sets.push(putSet)
   if (putPlanChange) planChanges.push(putPlanChange)
-  return { workouts, sets, planChanges, answers: [...answers, ...putAnswers], rest, settings }
+  if (putReminder) reminders.push(putReminder)
+  if (putTick) ticks.push(putTick)
+  return { workouts, sets, planChanges, answers: [...answers, ...putAnswers], reminders, ticks, rest, settings }
 }
 
 export function lastWorkout({ workouts }: Pick<SavedData, 'workouts'>): SavedWorkout | undefined {

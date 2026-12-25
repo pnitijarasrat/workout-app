@@ -1,4 +1,15 @@
-export { dayOf } from './day'
+export {
+  addReminder,
+  type ChecklistRow,
+  type ChecklistToShow,
+  checklistToShow,
+  type ReminderDraft,
+  reminderProblem,
+  type SavedReminder,
+  type SavedTick,
+  toggleRow,
+} from './checklist'
+export { allWeekdays, dayOf, type Weekday } from './day'
 export { type Exercise, type ExerciseId, allExercises, swapAlternatives } from './exercises'
 export {
   applyChange,
@@ -12,6 +23,7 @@ export {
   unlogSet,
   workoutBefore,
 } from './log'
+export { openingTab, type Tab, tabs } from './openingTab'
 export type { RepRange, WorkoutKey } from './plan'
 export { changeEdit, type Edit, type EditPart, editExercise, type SavedPlanChange, swapExercise } from './planChanges'
 export { type Answer, answerPrompt, keepAllGoing, type Prompt, type SavedAnswer, stallTimes } from './prompts'
