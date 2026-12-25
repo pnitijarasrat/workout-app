@@ -1,9 +1,11 @@
-import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
+import { type DBSchema, deleteDB, type IDBPDatabase, type IDBPTransaction, openDB } from 'idb'
 import {
   type Change,
   defaultSettings,
+  noData,
   type SavedAnswer,
   type SavedData,
+  type SavedExports,
   type SavedPlanChange,
   type SavedReminder,
   type SavedRest,
@@ -26,7 +28,7 @@ interface Schema extends DBSchema {
   /** One record, under the key 'settings'. */
   settings: { key: 'settings'; value: Settings }
   /** Of this phone only, so never part of a backup. Each key has its own kind of value. */
-  appState: { key: 'rest' | 'timeZones'; value: SavedRest | SavedTimeZone[] }
+  appState: { key: 'rest' | 'timeZones' | 'exports'; value: SavedRest | SavedTimeZone[] | SavedExports }
 }
 
 const everyStore = [
@@ -56,11 +58,13 @@ const upgradeSet = (set: SavedSet): SavedSet => ({
   target: { ...set.target, reps: set.target.reps ?? null },
 })
 
+const databaseName = 'workout-app'
+
 let connection: Promise<IDBPDatabase<Schema>> | null = null
 
 /** Runs work on the open database. After a failure the next call reconnects, as iOS can drop a connection. */
 async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): Promise<T> {
-  connection ??= openDB<Schema>('workout-app', 6, {
+  connection ??= openDB<Schema>(databaseName, 6, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('workouts', { keyPath: 'id' })
@@ -109,6 +113,7 @@ export function load(): Promise<SavedData> {
       settings,
       rest,
       timeZones,
+      exports,
     ] = await Promise.all([
       tx.objectStore('workouts').getAll(),
       tx.objectStore('sets').getAll(),
@@ -120,6 +125,7 @@ export function load(): Promise<SavedData> {
       tx.objectStore('settings').get('settings'),
       tx.objectStore('appState').get('rest') as Promise<SavedRest | undefined>,
       tx.objectStore('appState').get('timeZones') as Promise<SavedTimeZone[] | undefined>,
+      tx.objectStore('appState').get('exports') as Promise<SavedExports | undefined>,
       tx.done,
     ])
     return {
@@ -133,40 +139,20 @@ export function load(): Promise<SavedData> {
       rest: rest ?? null,
       settings: { ...defaultSettings, ...settings },
       timeZones: timeZones ?? [],
+      exports: exports ?? noData.exports,
     }
   })
 }
 
-/** Saves one action in full, or rejects having saved none of it. */
-export function save(change: Change): Promise<void> {
-  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [] } = change
-  const { putReminder, deleteReminders = [], putTick, deleteTick, putWeighIn, deleteWeighIn } = change
-  const { rest, settings, timeZones } = change
+type WriteTransaction = IDBPTransaction<Schema, typeof everyStore, 'readwrite'>
+
+/** Does every write in one transaction, or rejects having done none of them. */
+function write(startWrites: (tx: WriteTransaction) => unknown[]): Promise<void> {
   return withDatabase(async (db) => {
     // Strict: resolves only once the data has reached the phone's storage.
     const tx = db.transaction(everyStore, 'readwrite', { durability: 'strict' })
-    const workouts = tx.objectStore('workouts')
-    const sets = tx.objectStore('sets')
-    const appState = tx.objectStore('appState')
     try {
-      await Promise.all([
-        putWorkout && workouts.put(putWorkout),
-        putSet && sets.put(putSet),
-        deleteWorkout && workouts.delete(deleteWorkout.id),
-        deleteSet && sets.delete(setKey(deleteSet)),
-        putPlanChange && tx.objectStore('planChanges').put(putPlanChange),
-        ...putAnswers.map((answer) => tx.objectStore('answers').put(answer)),
-        putReminder && tx.objectStore('reminders').put(putReminder),
-        ...deleteReminders.map(({ id, fromDay }) => tx.objectStore('reminders').delete([id, fromDay])),
-        putTick && tx.objectStore('ticks').put(putTick),
-        deleteTick && tx.objectStore('ticks').delete(tickKey(deleteTick)),
-        putWeighIn && tx.objectStore('weighIns').put(putWeighIn),
-        deleteWeighIn && tx.objectStore('weighIns').delete(deleteWeighIn),
-        rest && appState.put(rest, 'rest'),
-        rest === null && appState.delete('rest'),
-        timeZones && appState.put(timeZones, 'timeZones'),
-        settings && tx.objectStore('settings').put(settings, 'settings'),
-      ])
+      await Promise.all(startWrites(tx))
     } catch (error) {
       tx.done.catch(() => {})
       try {
@@ -178,6 +164,70 @@ export function save(change: Change): Promise<void> {
     }
     await tx.done
   })
+}
+
+/** Saves one action in full, or rejects having saved none of it. */
+export function save(change: Change): Promise<void> {
+  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [] } = change
+  const { putReminder, deleteReminders = [], putTick, deleteTick, putWeighIn, deleteWeighIn } = change
+  const { rest, settings, timeZones, exports } = change
+  return write((tx) => {
+    const workouts = tx.objectStore('workouts')
+    const sets = tx.objectStore('sets')
+    const appState = tx.objectStore('appState')
+    return [
+      putWorkout && workouts.put(putWorkout),
+      putSet && sets.put(putSet),
+      deleteWorkout && workouts.delete(deleteWorkout.id),
+      deleteSet && sets.delete(setKey(deleteSet)),
+      putPlanChange && tx.objectStore('planChanges').put(putPlanChange),
+      ...putAnswers.map((answer) => tx.objectStore('answers').put(answer)),
+      putReminder && tx.objectStore('reminders').put(putReminder),
+      ...deleteReminders.map(({ id, fromDay }) => tx.objectStore('reminders').delete([id, fromDay])),
+      putTick && tx.objectStore('ticks').put(putTick),
+      deleteTick && tx.objectStore('ticks').delete(tickKey(deleteTick)),
+      putWeighIn && tx.objectStore('weighIns').put(putWeighIn),
+      deleteWeighIn && tx.objectStore('weighIns').delete(deleteWeighIn),
+      rest && appState.put(rest, 'rest'),
+      rest === null && appState.delete('rest'),
+      timeZones && appState.put(timeZones, 'timeZones'),
+      exports && appState.put(exports, 'exports'),
+      settings && tx.objectStore('settings').put(settings, 'settings'),
+    ]
+  })
+}
+
+/** Replaces everything stored, or rejects having changed nothing. */
+export function replaceAll(saved: SavedData): Promise<void> {
+  const { workouts, sets, planChanges, answers, reminders, ticks, weighIns } = saved
+  const { rest, settings, timeZones, exports } = saved
+  return write((tx) => {
+    const appState = tx.objectStore('appState')
+    return [
+      ...everyStore.map((name) => tx.objectStore(name).clear()),
+      ...workouts.map((workout) => tx.objectStore('workouts').put(workout)),
+      ...sets.map((set) => tx.objectStore('sets').put(set)),
+      ...planChanges.map((change) => tx.objectStore('planChanges').put(change)),
+      ...answers.map((answer) => tx.objectStore('answers').put(answer)),
+      ...reminders.map((reminder) => tx.objectStore('reminders').put(reminder)),
+      ...ticks.map((tick) => tx.objectStore('ticks').put(tick)),
+      ...weighIns.map((weighIn) => tx.objectStore('weighIns').put(weighIn)),
+      tx.objectStore('settings').put(settings, 'settings'),
+      rest && appState.put(rest, 'rest'),
+      appState.put(timeZones, 'timeZones'),
+      appState.put(exports, 'exports'),
+    ]
+  })
+}
+
+/** Replaces data that couldn't be opened. The database is deleted only if it still can't be written to. */
+export async function replaceUnopened(saved: SavedData): Promise<void> {
+  try {
+    await replaceAll(saved)
+  } catch {
+    await deleteDB(databaseName)
+    await replaceAll(saved)
+  }
 }
 
 /** Asks the browser not to clear the data by itself, and resolves to whether it agreed. The app works either way. */

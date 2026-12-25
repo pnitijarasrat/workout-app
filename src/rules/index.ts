@@ -1,4 +1,17 @@
 export {
+  type Backup,
+  type BackupContents,
+  type BackupNudge,
+  backupNudge,
+  contentsOf,
+  hideNudge,
+  makeBackup,
+  readBackup,
+  recordExport,
+  restoreBackup,
+  type SavedExports,
+} from './backup'
+export {
   addReminder,
   type ChecklistRow,
   type ChecklistToShow,

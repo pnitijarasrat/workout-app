@@ -473,6 +473,54 @@ h2 {
   font-weight: 600;
 }
 
+.file {
+  display: block;
+  position: relative;
+}
+
+/* Covers the label, so that the file picker opens from it and focus shows around it. */
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+
+.file:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.file-problem {
+  padding: 0 20px 14px;
+  font-weight: 600;
+}
+
+.prompt table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+
+.prompt th,
+.prompt td {
+  padding: 4px 8px 4px 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.prompt thead th {
+  color: var(--ink-muted);
+}
+
+.prompt [role='alert'] {
+  font-weight: 600;
+}
+
+.problem .prompt {
+  text-align: left;
+}
+
 .problem {
   justify-content: center;
   text-align: center;
