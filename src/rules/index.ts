@@ -13,6 +13,8 @@ export {
   workoutBefore,
 } from './log'
 export type { RepRange, WorkoutKey } from './plan'
+export { addRest, endRest, type RestToShow, restToShow, type SavedRest } from './rest'
+export { changeRestLength, defaultSettings, setBeep, type Settings } from './settings'
 export {
   changeReps,
   changeWeight,

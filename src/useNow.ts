@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react'
 
-const refreshMs = 10_000
-
 /** The current time, kept fresh while the app is open and on return to it. */
-export function useNow(): Date {
-  const [now, setNow] = useState(() => new Date())
+export function useNow(refreshMs: number): Date {
+  const [, setRefreshed] = useState(0)
 
   useEffect(() => {
-    const refresh = () => setNow(new Date())
+    const refresh = () => setRefreshed((count) => count + 1)
     const timer = setInterval(refresh, refreshMs)
     document.addEventListener('visibilitychange', refresh)
     window.addEventListener('pageshow', refresh)
@@ -16,7 +14,8 @@ export function useNow(): Date {
       document.removeEventListener('visibilitychange', refresh)
       window.removeEventListener('pageshow', refresh)
     }
-  }, [])
+  }, [refreshMs])
 
-  return now
+  // Read on every render, so a rest that has just started never shows more than its full length.
+  return new Date()
 }
