@@ -90,8 +90,14 @@ export type Change = {
 /** What identifies a set. */
 export type SetKey = Pick<SavedSet, 'workoutId' | 'exerciseId' | 'number'>
 
-const sameSet = (a: SetKey, b: SetKey) =>
+export const sameSet = (a: SetKey, b: SetKey) =>
   a.workoutId === b.workoutId && a.exerciseId === b.exerciseId && a.number === b.number
+
+/** An exercise's sets in one workout, in the order of their numbers. */
+export const setsOf = ({ sets }: SavedData, workoutId: string, exerciseId: ExerciseId): SavedSet[] =>
+  sets
+    .filter((set) => set.workoutId === workoutId && set.exerciseId === exerciseId)
+    .toSorted((a, b) => a.number - b.number)
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
   const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [], putReminder } = change

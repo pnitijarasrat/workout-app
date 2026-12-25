@@ -53,9 +53,30 @@ ol {
 }
 
 main {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+.history-button {
+  position: absolute;
+  top: 24px;
+  right: 8px;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  color: var(--accent);
+}
+
+.history-button svg {
+  width: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
 }
 
 header {
@@ -299,6 +320,89 @@ h2 {
   display: flex;
   align-items: center;
   margin-bottom: 8px;
+}
+
+.back {
+  height: 48px;
+  margin: 4px 0 -20px 8px;
+  padding: 0 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.views {
+  display: flex;
+  gap: 4px;
+  padding: 16px 20px;
+}
+
+.views button {
+  flex: 1;
+  height: 48px;
+  border: 1px solid var(--control);
+  border-radius: 5px;
+  text-align: center;
+}
+
+.views button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.empty {
+  padding: 8px 20px;
+}
+
+.exercise h4 {
+  padding: 4px 20px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.exercise .past-sets li {
+  grid-template-columns: 18px 1fr 1fr auto;
+  height: auto;
+  min-height: 48px;
+  padding-right: 8px;
+}
+
+.past-sets .correcting {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.line {
+  display: block;
+  width: 100%;
+  padding: 0 20px;
+}
+
+.line polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.line circle {
+  fill: var(--accent);
+}
+
+.exercise .points li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  height: auto;
+  padding: 7px 20px;
+}
+
+.points time {
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 .action {
