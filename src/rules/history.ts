@@ -4,6 +4,8 @@ import { allExercises, type Exercise, getExercise } from './exercises'
 import { type Change, type SavedData, type SavedSet, type SavedWorkout, sameSet, type SetKey, setsOf } from './log'
 import { planFor } from './planChanges'
 import { mostReps, weightUsed } from './progression'
+import { type ReminderCount, reminderCounts } from './reminderCounts'
+import { type BodyWeightToShow, bodyWeightToShow } from './weighIns'
 import { stepReps, workoutToShow } from './workout'
 
 export type PastExercise = {
@@ -47,6 +49,8 @@ export type HistoryToShow = {
   workouts: PastWorkout[]
   /** Those done at least once. */
   exercises: ExerciseProgress[]
+  bodyWeight: BodyWeightToShow
+  reminders: ReminderCount[]
 }
 
 /** Everything done before now. A workout in progress is left out until it ends. */
@@ -61,6 +65,8 @@ export function historyToShow(saved: SavedData, now: Date, timeZone: string): Hi
     exercises: allExercises()
       .map((exercise) => ({ exercise, points: pointsOf(saved, past, exercise) }))
       .filter(({ points }) => points.length > 0),
+    bodyWeight: bodyWeightToShow(saved, now, timeZone),
+    reminders: reminderCounts(saved, now, timeZone),
   }
 }
 

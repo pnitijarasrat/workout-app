@@ -7,7 +7,10 @@ import {
   type PastWorkout,
   type SavedSet,
 } from '../rules'
+import { BodyWeight, type WeighInActions } from './BodyWeight'
+import { formatDay } from './formatDay'
 import { ProgressLine } from './ProgressLine'
+import { ReminderCounts } from './ReminderCounts'
 import { SetSteppers } from './SetSteppers'
 
 /** Resolves to whether the correction was saved. */
@@ -16,15 +19,16 @@ type OnCorrect = (set: SavedSet, correction: Correction) => Promise<boolean>
 type HistoryScreenProps = {
   history: HistoryToShow
   onCorrect: OnCorrect
+  weighInActions: WeighInActions
   onClose: () => void
 }
 
-const views = ['Workouts', 'Exercises'] as const
+const views = ['Workouts', 'Exercises', 'Weigh-ins', 'Reminders'] as const
 
-export function HistoryScreen({ history, onCorrect, onClose }: HistoryScreenProps) {
+export function HistoryScreen({ history, onCorrect, weighInActions, onClose }: HistoryScreenProps) {
   const [view, setView] = useState<(typeof views)[number]>('Workouts')
   const [openId, setOpenId] = useState<string | null>(null)
-  const { workouts, exercises } = history
+  const { workouts, exercises, bodyWeight, reminders } = history
   const toggle = (id: string) => setOpenId(id === openId ? null : id)
 
   return (
@@ -35,42 +39,42 @@ export function HistoryScreen({ history, onCorrect, onClose }: HistoryScreenProp
       <header>
         <h1>History</h1>
       </header>
-      {workouts.length === 0 ? (
+      <div className="views" role="group" aria-label="Show">
+        {views.map((name) => (
+          <button key={name} type="button" aria-pressed={name === view} onClick={() => setView(name)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      {(view === 'Workouts' || view === 'Exercises') && workouts.length === 0 && (
         <p className="empty">No past workouts yet. Each one appears here once it ends.</p>
-      ) : (
-        <>
-          <div className="views" role="group" aria-label="Show">
-            {views.map((name) => (
-              <button key={name} type="button" aria-pressed={name === view} onClick={() => setView(name)}>
-                {name}
-              </button>
-            ))}
-          </div>
-          {view === 'Workouts'
-            ? workouts.map((workout) => (
-                <Row
-                  key={workout.id}
-                  name={workout.name}
-                  summary={formatDay(workout.day)}
-                  open={workout.id === openId}
-                  onToggle={() => toggle(workout.id)}
-                >
-                  <WorkoutDetails workout={workout} onCorrect={onCorrect} />
-                </Row>
-              ))
-            : exercises.map((progress) => (
-                <Row
-                  key={progress.exercise.id}
-                  name={progress.exercise.name}
-                  summary={formatSets(progress.points.at(-1)!.sets)}
-                  open={progress.exercise.id === openId}
-                  onToggle={() => toggle(progress.exercise.id)}
-                >
-                  <ProgressDetails progress={progress} />
-                </Row>
-              ))}
-        </>
       )}
+      {view === 'Workouts' &&
+        workouts.map((workout) => (
+          <Row
+            key={workout.id}
+            name={workout.name}
+            summary={formatDay(workout.day)}
+            open={workout.id === openId}
+            onToggle={() => toggle(workout.id)}
+          >
+            <WorkoutDetails workout={workout} onCorrect={onCorrect} />
+          </Row>
+        ))}
+      {view === 'Exercises' &&
+        exercises.map((progress) => (
+          <Row
+            key={progress.exercise.id}
+            name={progress.exercise.name}
+            summary={formatSets(progress.points.at(-1)!.sets)}
+            open={progress.exercise.id === openId}
+            onToggle={() => toggle(progress.exercise.id)}
+          >
+            <ProgressDetails progress={progress} />
+          </Row>
+        ))}
+      {view === 'Weigh-ins' && <BodyWeight bodyWeight={bodyWeight} actions={weighInActions} />}
+      {view === 'Reminders' && <ReminderCounts reminders={reminders} />}
     </>
   )
 }
@@ -165,7 +169,7 @@ function ProgressDetails({ progress: { exercise, points } }: { progress: Exercis
       ) : (
         <>
           <ProgressLine
-            points={points}
+            points={points.map(({ startedAt, level }) => ({ at: startedAt, level }))}
             label={`${exercise.name}, from ${formatSets(first.sets)} to ${formatSets(last.sets)}`}
           />
           <p className="cue">
@@ -186,17 +190,6 @@ function ProgressDetails({ progress: { exercise, points } }: { progress: Exercis
     </>
   )
 }
-
-const dayFormat = new Intl.DateTimeFormat('en-GB', {
-  // A day is only a date, which parses as midnight UTC.
-  timeZone: 'UTC',
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-
-const formatDay = (day: string) => dayFormat.format(new Date(day))
 
 /** Such as "10 kg × 12/11/11", with each weight in turn if they differ, or "12/11/11 reps" on bodyweight. */
 function formatSets(sets: SavedSet[]): string {

@@ -45,9 +45,20 @@ export function clockTimeOf(moment: Date, timeZone: string): ClockTime {
   return [read('hour'), read('minute')].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
+/** How many hours the clock in one time zone is ahead of another's at a moment. */
+export function hoursAhead(moment: Date, timeZone: string, other: string): number {
+  const [clock, otherClock] = [timeZone, other].map((zone) => {
+    const read = readLocal(moment, zone)
+    return Date.UTC(read('year'), read('month') - 1, read('day'), read('hour'), read('minute'))
+  }) as [number, number]
+  return (clock - otherClock) / (60 * 60 * 1000)
+}
+
 export function daysBetween(from: Day, to: Day): number {
   return (Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000)
 }
+
+export const dayAfter = (day: Day): Day => new Date(Date.parse(day) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
 export function weekdayOf(day: Day): Weekday {
   // getUTCDay counts from Sunday.

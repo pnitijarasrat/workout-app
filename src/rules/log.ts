@@ -7,6 +7,7 @@ import { sameAnswer, type SavedAnswer } from './prompts'
 import { restAfter, type SavedRest } from './rest'
 import { defaultSettings, type Settings } from './settings'
 import type { SavedTimeZone } from './timeZones'
+import type { SavedWeighIn } from './weighIns'
 import type { WorkoutToShow } from './workout'
 
 /** The weight and reps proposed for a set before it is performed. */
@@ -50,6 +51,7 @@ export type SavedData = {
   answers: SavedAnswer[]
   reminders: SavedReminder[]
   ticks: SavedTick[]
+  weighIns: SavedWeighIn[]
   /** Null when there is none. */
   rest: SavedRest | null
   settings: Settings
@@ -64,6 +66,7 @@ export const noData: SavedData = {
   answers: [],
   reminders: [],
   ticks: [],
+  weighIns: [],
   rest: null,
   settings: defaultSettings,
   timeZones: [],
@@ -81,6 +84,8 @@ export type Change = {
   deleteReminders?: SavedReminder[]
   putTick?: SavedTick
   deleteTick?: SavedTick
+  putWeighIn?: SavedWeighIn
+  deleteWeighIn?: Day
   /** Null ends the rest. */
   rest?: SavedRest | null
   settings?: Settings
@@ -101,7 +106,7 @@ export const setsOf = ({ sets }: SavedData, workoutId: string, exerciseId: Exerc
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
   const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [], putReminder } = change
-  const { deleteReminders = [], putTick, deleteTick } = change
+  const { deleteReminders = [], putTick, deleteTick, putWeighIn } = change
   const { rest = saved.rest, settings = saved.settings, timeZones = saved.timeZones } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
@@ -122,11 +127,13 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
   const ticks = saved.ticks.filter(
     (tick) => !(putTick && sameTick(tick, putTick)) && !(deleteTick && sameTick(tick, deleteTick)),
   )
+  const weighIns = saved.weighIns.filter(({ day }) => day !== putWeighIn?.day && day !== change.deleteWeighIn)
   if (putWorkout) workouts.push(putWorkout)
   if (putSet) sets.push(putSet)
   if (putPlanChange) planChanges.push(putPlanChange)
   if (putReminder) reminders.push(putReminder)
   if (putTick) ticks.push(putTick)
+  if (putWeighIn) weighIns.push(putWeighIn)
   return {
     workouts,
     sets,
@@ -134,6 +141,7 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
     answers: [...answers, ...putAnswers],
     reminders,
     ticks,
+    weighIns,
     rest,
     settings,
     timeZones,

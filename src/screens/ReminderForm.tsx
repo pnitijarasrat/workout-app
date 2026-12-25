@@ -43,7 +43,7 @@ export function ReminderForm({ existing, draft, onChange, saving, onSave, onCanc
 
   return (
     <form ref={form} aria-label={existing ? `Edit ${existing.name}` : 'Add reminder'} onSubmit={submit}>
-      <fieldset className="reminder-form" disabled={saving}>
+      <fieldset className="form" disabled={saving}>
         <label>
           Name
           <input

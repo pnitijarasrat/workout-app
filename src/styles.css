@@ -255,7 +255,7 @@ h2 {
   text-decoration: line-through;
 }
 
-.reminder-form {
+.form {
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -265,7 +265,7 @@ h2 {
 }
 
 /* At 17px, so iOS doesn't zoom in on a tapped field. */
-.reminder-form input {
+.form input {
   min-width: 130px;
   min-height: 48px;
   padding: 0 12px;
@@ -276,22 +276,22 @@ h2 {
   font: inherit;
 }
 
-.reminder-form label input {
+.form label input {
   display: block;
   width: 100%;
   margin-top: 6px;
 }
 
-.reminder-form input:focus-visible {
+.form input:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: -1px;
 }
 
-.reminder-form [role='alert'] {
+.form [role='alert'] {
   font-weight: 600;
 }
 
-.reminder-form [role='group'] > .setting-button,
+.form [role='group'] > .setting-button,
 .form-buttons {
   margin-left: -12px;
 }
@@ -337,10 +337,11 @@ h2 {
 }
 
 .views button {
-  flex: 1;
+  flex: auto;
   height: 48px;
   border: 1px solid var(--control);
   border-radius: 5px;
+  font-size: 15px;
   text-align: center;
 }
 
@@ -392,12 +393,57 @@ h2 {
   fill: var(--accent);
 }
 
-.exercise .points li {
+.points li {
   display: flex;
   gap: 12px;
   justify-content: space-between;
   height: auto;
   padding: 7px 20px;
+}
+
+/* A weigh-in's row, with a button or the form in it. */
+.points li:has(button) {
+  align-items: center;
+  min-height: 48px;
+  padding: 0 8px 0 20px;
+}
+
+.points li:has(form) {
+  padding: 0;
+}
+
+.points .form {
+  flex: 1;
+}
+
+.points .weight {
+  margin-left: auto;
+}
+
+.counts li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.counts .name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.counts small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.counts + .cue {
+  padding-top: 8px;
 }
 
 .points time {
