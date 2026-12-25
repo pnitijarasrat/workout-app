@@ -56,7 +56,12 @@ test('past workouts are listed newest first, with their sets in the order of the
 })
 
 test('there is no history before the first workout', () => {
-  expect(historyToShow(noData, friday, zone)).toMatchObject({ workouts: [], exercises: [] })
+  expect(historyToShow(noData, friday, zone)).toEqual({
+    workouts: [],
+    exercises: [],
+    bodyWeight: { weighIns: [], canAdd: true },
+    reminders: [],
+  })
 })
 
 test('a workout in progress is not past until it is finished or its day ends', () => {

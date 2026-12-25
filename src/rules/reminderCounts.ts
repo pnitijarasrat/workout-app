@@ -1,4 +1,4 @@
-import { isDeleted, lastVersions, rowsOn, sameTick, type SavedTick } from './checklist'
+import { isDeleted, isTicked, lastVersions, rowsOn } from './checklist'
 import { type Day, dayAfter, dayOf } from './day'
 import type { SavedData } from './log'
 import { skippedDays } from './timeZones'
@@ -32,7 +32,7 @@ export function reminderCounts(saved: SavedData, now: Date, timeZone: string): R
     rowCount: 0,
   }))
   const countOf = new Map(counts.map((count) => [count.id, count]))
-  const ticksOn = Map.groupBy(saved.ticks, ({ day }: SavedTick) => day)
+  const ticksOn = Map.groupBy(saved.ticks, ({ day }) => day)
 
   const skipped = skippedDays(saved)
   const firstDay = counts.map(({ since }) => since).toSorted()[0] ?? today
@@ -41,7 +41,7 @@ export function reminderCounts(saved: SavedData, now: Date, timeZone: string): R
     for (const row of rowsOn(saved, day)) {
       const count = countOf.get(row.reminderId)!
       count.rowCount++
-      if (ticksOn.get(day)?.some((tick) => sameTick(tick, { day, ...row }))) count.tickedCount++
+      if (isTicked(ticksOn.get(day) ?? [], day, row)) count.tickedCount++
     }
   }
   return counts.filter(({ deleted, rowCount }) => !deleted || rowCount > 0)

@@ -7,5 +7,5 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 })
 
-/** Such as "Fri 2 Jan 2026". */
-export const formatDay = (day: string) => dayFormat.format(new Date(day)).replace(',', '')
+/** Such as "Fri, 2 Jan 2026". */
+export const formatDay = (day: string) => dayFormat.format(new Date(day))

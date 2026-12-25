@@ -157,3 +157,13 @@ test('a day not opened counts as unticked, even if the clock moved an hour ahead
   ])
   expect(counts(saved, new Date('2026-01-06T09:00:00-07:00'), 'America/Denver')).toEqual([['Creatine', 3, 5]])
 })
+
+test('a date not opened before a shorter flight counts, as most of it was lived through', () => {
+  const newYork = 'America/New_York'
+  const saved = tickAt(applyChange(noData, addReminder(daily, new Date('2026-01-01T09:00:00-05:00'), newYork)), [
+    ['2026-01-01T23:00:00-05:00', newYork],
+    // After all of the 2nd in New York and a night flight.
+    ['2026-01-03T07:00:00+00:00', 'Europe/London'],
+  ])
+  expect(counts(saved, new Date('2026-01-04T09:00:00+00:00'), 'Europe/London')).toEqual([['Creatine', 2, 3]])
+})

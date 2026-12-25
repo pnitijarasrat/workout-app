@@ -92,6 +92,7 @@ type WeightFormProps = {
 function WeightForm({ label, weight, onSave, onDelete, onClose }: WeightFormProps) {
   const [text, setText] = useState(weight)
   const [problem, setProblem] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
 
   async function closeAfter(saving: Promise<boolean>) {
     if (await saving) onClose()
@@ -128,12 +129,25 @@ function WeightForm({ label, weight, onSave, onDelete, onClose }: WeightFormProp
         <button type="button" className="setting-button" onClick={onClose}>
           Cancel
         </button>
-        {onDelete && (
-          <button type="button" className="setting-button" onClick={() => closeAfter(onDelete())}>
-            Delete
+        {onDelete && !confirming && (
+          <button type="button" className="setting-button" onClick={() => setConfirming(true)}>
+            Delete weigh-in
           </button>
         )}
       </div>
+      {onDelete && confirming && (
+        <div role="group" aria-label="Confirm deleting">
+          <p>Delete this weigh-in? A past day's can't be added again.</p>
+          <div className="form-buttons">
+            <button type="button" className="setting-button" onClick={() => closeAfter(onDelete())}>
+              Delete
+            </button>
+            <button type="button" className="setting-button" onClick={() => setConfirming(false)}>
+              Keep
+            </button>
+          </div>
+        </div>
+      )}
     </form>
   )
 }

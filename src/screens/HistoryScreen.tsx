@@ -23,7 +23,7 @@ type HistoryScreenProps = {
   onClose: () => void
 }
 
-const views = ['Workouts', 'Exercises', 'Weight', 'Reminders'] as const
+const views = ['Workouts', 'Exercises', 'Weigh-ins', 'Reminders'] as const
 
 export function HistoryScreen({ history, onCorrect, weighInActions, onClose }: HistoryScreenProps) {
   const [view, setView] = useState<(typeof views)[number]>('Workouts')
@@ -73,7 +73,7 @@ export function HistoryScreen({ history, onCorrect, weighInActions, onClose }: H
             <ProgressDetails progress={progress} />
           </Row>
         ))}
-      {view === 'Weight' && <BodyWeight bodyWeight={bodyWeight} actions={weighInActions} />}
+      {view === 'Weigh-ins' && <BodyWeight bodyWeight={bodyWeight} actions={weighInActions} />}
       {view === 'Reminders' && <ReminderCounts reminders={reminders} />}
     </>
   )

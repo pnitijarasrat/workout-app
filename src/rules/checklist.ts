@@ -81,15 +81,21 @@ export const rowsOn = (saved: SavedData, day: Day): Pick<ChecklistRow, 'reminder
       times.map(({ id: timeId, time }) => ({ reminderId, timeId, name, time })),
     )
 
+export const isTicked = (ticks: SavedTick[], day: Day, { reminderId, timeId }: Pick<ChecklistRow, 'reminderId' | 'timeId'>) =>
+  ticks.some((tick) => sameTick(tick, { day, reminderId, timeId }))
+
 /** Today's checklist. */
 export function checklistToShow(saved: SavedData, now: Date, timeZone: string): ChecklistToShow {
   const day = dayOf(now, timeZone)
   const minutesNow = sinceDayStart(clockTimeOf(now, timeZone))
   const rows = rowsOn(saved, day)
-    .map((row): ChecklistRow => {
-      const ticked = saved.ticks.some((tick) => sameTick(tick, { day, ...row }))
-      return { ...row, due: sinceDayStart(row.time) <= minutesNow, ticked }
-    })
+    .map(
+      (row): ChecklistRow => ({
+        ...row,
+        due: sinceDayStart(row.time) <= minutesNow,
+        ticked: isTicked(saved.ticks, day, row),
+      }),
+    )
     .toSorted((a, b) => sinceDayStart(a.time) - sinceDayStart(b.time))
 
   return {
