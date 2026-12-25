@@ -8,13 +8,17 @@ export async function shareJson({ name, text }: { name: string; text: string }):
     new File([text], `${name}.json`, { type: 'application/json' }),
     new File([text], `${name}.txt`, { type: 'text/plain' }),
   ]
-  const file = files.find((candidate) => navigator.canShare?.({ files: [candidate] }))
-  if (!file) throw new Error('This phone can share neither .json nor .txt files')
-  try {
-    await navigator.share({ files: [file] })
-    return true
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return false
-    throw error
+  let failure: unknown = new Error('This phone can share neither .json nor .txt files')
+  for (const file of files) {
+    if (!navigator.canShare?.({ files: [file] })) continue
+    try {
+      await navigator.share({ files: [file] })
+      return true
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return false
+      // The type can still be refused here, so try the next one.
+      failure = error
+    }
   }
+  throw failure
 }

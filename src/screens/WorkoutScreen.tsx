@@ -5,6 +5,7 @@ import {
   type Edit,
   type ExerciseId,
   type ExerciseToShow,
+  mostDaysWithoutExport,
   type NextWorkoutToShow,
   type RepRange,
   type SetToShow,
@@ -78,7 +79,11 @@ export function WorkoutScreen({
       </header>
       {nudge && (
         <div className="prompt" role="group" aria-label="Backup">
-          <p>{nudge === 'never exported' ? 'You have no backup yet.' : 'Your last backup is over 30 days old.'}</p>
+          <p>
+            {nudge === 'never exported'
+              ? 'You have no backup yet.'
+              : `Your last backup is over ${mostDaysWithoutExport} days old.`}
+          </p>
           <div className="prompt-buttons">
             <button type="button" className="setting-button" disabled={exporting} onClick={onExport}>
               Export

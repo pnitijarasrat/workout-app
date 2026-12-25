@@ -8,6 +8,8 @@ type ImportBackupProps = {
   timeZone: string
   /** Shares the data on the phone. Left out if it can't be opened. */
   onExport?: () => void
+  /** Nothing is replaced meanwhile, so the export is always of what was there. */
+  exporting?: boolean
   /** Resolves to whether it was saved. */
   onImport: (backup: Backup) => Promise<boolean>
 }
@@ -20,13 +22,18 @@ const kinds: { name: string; show: (contents: BackupContents) => string | number
   { name: 'Reminders', show: ({ reminders }) => reminders },
   { name: 'Reminder ticks', show: ({ ticks }) => ticks },
   { name: 'Weigh-ins', show: ({ weighIns }) => weighIns },
+  { name: 'Stall and swap choices', show: ({ answers }) => answers },
+  { name: 'Training days', show: ({ settings }) => settings.trainingDays.map((day) => day.slice(0, 3)).join(', ') },
+  { name: 'Rest', show: ({ settings }) => `${settings.restSeconds} s` },
+  { name: 'Beep', show: ({ settings }) => (settings.beep ? 'On' : 'Off') },
 ]
 
 /** Picks a backup file, compares it with the phone, and replaces everything once confirmed. */
-export function ImportBackup({ onPhone, timeZone, onExport, onImport }: ImportBackupProps) {
+export function ImportBackup({ onPhone, timeZone, onExport, exporting = false, onImport }: ImportBackupProps) {
   const [backup, setBackup] = useState<Backup | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const busy = importing || exporting
 
   async function choose({ target }: ChangeEvent<HTMLInputElement>) {
     const file = target.files?.[0]
@@ -57,13 +64,12 @@ export function ImportBackup({ onPhone, timeZone, onExport, onImport }: ImportBa
     <>
       <label className="action file">
         Import a backup
-        <input type="file" accept=".json,.txt,application/json,text/plain" disabled={importing} onChange={choose} />
+        <input type="file" accept=".json,.txt,application/json,text/plain" disabled={busy} onChange={choose} />
       </label>
       {backup && (
         <div className="prompt" role="group" aria-label="Replace your data">
           <p>
-            Backup from {formatDay(dayOf(backup.exportedAt, timeZone))}. It replaces everything on this phone, settings
-            included.
+            Backup from {formatDay(dayOf(backup.exportedAt, timeZone))}. It replaces everything on this phone.
           </p>
           <table>
             <thead>
@@ -88,14 +94,14 @@ export function ImportBackup({ onPhone, timeZone, onExport, onImport }: ImportBa
           )}
           <div className="prompt-buttons">
             {onExport && (
-              <button type="button" className="setting-button" disabled={importing} onClick={onExport}>
+              <button type="button" className="setting-button" disabled={busy} onClick={onExport}>
                 Export first
               </button>
             )}
-            <button type="button" className="setting-button" disabled={importing} onClick={() => replace(backup)}>
+            <button type="button" className="setting-button" disabled={busy} onClick={() => replace(backup)}>
               Replace
             </button>
-            <button type="button" className="setting-button" disabled={importing} onClick={() => setBackup(null)}>
+            <button type="button" className="setting-button" disabled={busy} onClick={() => setBackup(null)}>
               Cancel
             </button>
           </div>

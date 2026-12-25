@@ -6,6 +6,7 @@ export {
   contentsOf,
   hideNudge,
   makeBackup,
+  mostDaysWithoutExport,
   readBackup,
   recordExport,
   restoreBackup,

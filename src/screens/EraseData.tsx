@@ -2,13 +2,16 @@ import { useState } from 'react'
 
 type EraseDataProps = {
   onExport: () => void
+  /** Nothing is erased meanwhile, so the export is always of what was there. */
+  exporting: boolean
   /** Resolves to whether it was erased. */
   onErase: () => Promise<boolean>
 }
 
-export function EraseData({ onExport, onErase }: EraseDataProps) {
+export function EraseData({ onExport, exporting, onErase }: EraseDataProps) {
   const [confirming, setConfirming] = useState(false)
   const [erasing, setErasing] = useState(false)
+  const busy = erasing || exporting
   const [failed, setFailed] = useState(false)
 
   async function erase() {
@@ -31,13 +34,13 @@ export function EraseData({ onExport, onErase }: EraseDataProps) {
     <div className="prompt" role="group" aria-label="Confirm erasing">
       <p>Erase all workouts, plan changes, reminders, weigh-ins and settings? Only a backup can bring them back.</p>
       <div className="prompt-buttons">
-        <button type="button" className="setting-button" disabled={erasing} onClick={onExport}>
+        <button type="button" className="setting-button" disabled={busy} onClick={onExport}>
           Export first
         </button>
-        <button type="button" className="setting-button" disabled={erasing} onClick={erase}>
+        <button type="button" className="setting-button" disabled={busy} onClick={erase}>
           Erase
         </button>
-        <button type="button" className="setting-button" disabled={erasing} onClick={() => setConfirming(false)}>
+        <button type="button" className="setting-button" disabled={busy} onClick={() => setConfirming(false)}>
           Keep
         </button>
       </div>

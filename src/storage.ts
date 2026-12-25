@@ -88,6 +88,10 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
         db.createObjectStore('weighIns', { keyPath: 'day' })
       }
     },
+    // Lets the app delete the database while it is also open elsewhere, such as in another tab.
+    blocking(_currentVersion, _blockedVersion, event) {
+      ;(event.target as IDBDatabase).close()
+    },
   })
   const opened = connection
   try {
@@ -99,7 +103,9 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
   }
 }
 
-export function load(): Promise<SavedData> {
+/** Rejects if the data can't be opened, or was deleted for a replacement that was never saved. */
+export async function load(): Promise<SavedData> {
+  if (localStorage.getItem(replacingKey)) throw new Error('The data was deleted, but not yet replaced')
   return withDatabase(async (db) => {
     const tx = db.transaction(everyStore)
     const [
@@ -202,32 +208,44 @@ export function replaceAll(saved: SavedData): Promise<void> {
   const { workouts, sets, planChanges, answers, reminders, ticks, weighIns } = saved
   const { rest, settings, timeZones, exports } = saved
   return write((tx) => {
+    const clears = everyStore.map((name) => tx.objectStore(name).clear())
     const appState = tx.objectStore('appState')
-    return [
-      ...everyStore.map((name) => tx.objectStore(name).clear()),
-      ...workouts.map((workout) => tx.objectStore('workouts').put(workout)),
-      ...sets.map((set) => tx.objectStore('sets').put(set)),
-      ...planChanges.map((change) => tx.objectStore('planChanges').put(change)),
-      ...answers.map((answer) => tx.objectStore('answers').put(answer)),
-      ...reminders.map((reminder) => tx.objectStore('reminders').put(reminder)),
-      ...ticks.map((tick) => tx.objectStore('ticks').put(tick)),
-      ...weighIns.map((weighIn) => tx.objectStore('weighIns').put(weighIn)),
-      tx.objectStore('settings').put(settings, 'settings'),
-      rest && appState.put(rest, 'rest'),
-      appState.put(timeZones, 'timeZones'),
-      appState.put(exports, 'exports'),
-    ]
+    // Named by store, so that a new one can't be cleared here without being filled.
+    const puts: Record<(typeof everyStore)[number], unknown[]> = {
+      workouts: workouts.map((workout) => tx.objectStore('workouts').put(workout)),
+      sets: sets.map((set) => tx.objectStore('sets').put(set)),
+      planChanges: planChanges.map((change) => tx.objectStore('planChanges').put(change)),
+      answers: answers.map((answer) => tx.objectStore('answers').put(answer)),
+      reminders: reminders.map((reminder) => tx.objectStore('reminders').put(reminder)),
+      ticks: ticks.map((tick) => tx.objectStore('ticks').put(tick)),
+      weighIns: weighIns.map((weighIn) => tx.objectStore('weighIns').put(weighIn)),
+      settings: [tx.objectStore('settings').put(settings, 'settings')],
+      appState: [
+        rest && appState.put(rest, 'rest'),
+        appState.put(timeZones, 'timeZones'),
+        appState.put(exports, 'exports'),
+      ],
+    }
+    return [...clears, ...Object.values(puts).flat()]
   })
 }
+
+/**
+ * Set outside the database from before it is deleted until its replacement is
+ * saved. Without it, a failure in between would open as an empty app.
+ */
+const replacingKey = 'workout-app-replacing'
 
 /** Replaces data that couldn't be opened. The database is deleted only if it still can't be written to. */
 export async function replaceUnopened(saved: SavedData): Promise<void> {
   try {
     await replaceAll(saved)
   } catch {
+    localStorage.setItem(replacingKey, 'yes')
     await deleteDB(databaseName)
     await replaceAll(saved)
   }
+  localStorage.removeItem(replacingKey)
 }
 
 /** Asks the browser not to clear the data by itself, and resolves to whether it agreed. The app works either way. */

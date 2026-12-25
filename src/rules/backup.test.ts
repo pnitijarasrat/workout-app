@@ -143,6 +143,8 @@ test('the contents of a backup can be shown beside those of the phone', () => {
     reminders: 1,
     ticks: 1,
     weighIns: 1,
+    answers: 1,
+    settings: { trainingDays: ['Monday', 'Wednesday', 'Friday', 'Sunday'], restSeconds: 60, beep: false },
   })
   expect(contentsOf(noData)).toMatchObject({ workouts: 0, lastWorkoutDay: null })
 })
@@ -170,6 +172,8 @@ const damage: Record<string, (file: any) => void> = {
   'an empty record': (file) => (file.data.workouts[0] = null),
   'an unknown workout': (file) => (file.data.workouts[0].key = 'C'),
   'an impossible day': (file) => (file.data.workouts[0].day = '2026-02-30'),
+  'a day too far away to count to': (file) => (file.data.workouts[0].day = '9999-12-31'),
+  'a moment too far away': (file) => (file.data.workouts[0].startedAt = 8e15),
   'a time that is text': (file) => (file.data.workouts[0].startedAt = '6 pm'),
   'an unknown exercise': (file) => (file.data.sets[0].exerciseId = 'bench-press'),
   'an exercise named after a built-in property': (file) => (file.data.sets[0].exerciseId = 'toString'),
@@ -207,8 +211,16 @@ test('without any export, the nudge comes from the third workout on, once it has
   expect(nudgeAt(saved, now)).toBeNull()
   saved = apply(saved, (data) => finishWorkout(data, shownAt(data, now), now))
   expect(nudgeAt(saved, now)).toBe('never exported')
-  // It is about the workout just done, so it goes when the day ends.
-  expect(nudgeAt(saved, at('2026-01-08T03:00:00'))).toBeNull()
+  // It waits for an answer, except during the next workout.
+  expect(nudgeAt(saved, evening('2026-01-08'))).toBe('never exported')
+  expect(nudgeAt(startWorkout(saved, evening('2026-01-09')), evening('2026-01-09'))).toBeNull()
+})
+
+test('a workout that the end of the day finished brings the nudge too', () => {
+  let saved = noData
+  for (const date of ['2026-01-02', '2026-01-05', '2026-01-07']) saved = startWorkout(saved, evening(date))
+  expect(nudgeAt(saved, at('2026-01-08T02:59:00'))).toBeNull()
+  expect(nudgeAt(saved, at('2026-01-08T03:00:00'))).toBe('never exported')
 })
 
 test('after an export, the nudge comes once that is over 30 days ago', () => {
@@ -218,6 +230,8 @@ test('after an export, the nudge comes once that is over 30 days ago', () => {
   // Exactly 30 days.
   expect(nudgeAt(train(saved, evening('2026-02-01')), evening('2026-02-01'))).toBeNull()
   const late = evening('2026-02-02')
+  // Nothing was done since, so there is nothing new to export.
+  expect(nudgeAt(saved, late)).toBeNull()
   const trained = train(saved, late)
   expect(nudgeAt(trained, late)).toBe('old export')
   expect(nudgeAt(apply(trained, () => recordExport(late)), late)).toBeNull()

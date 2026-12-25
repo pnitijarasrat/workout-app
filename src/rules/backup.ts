@@ -74,6 +74,9 @@ export type BackupContents = {
   reminders: number
   ticks: number
   weighIns: number
+  /** Choices on stalls and harder swaps. */
+  answers: number
+  settings: Settings
 }
 
 /** What there is of each kind of data, to compare a backup with the phone. */
@@ -86,6 +89,8 @@ export function contentsOf(data: BackupData): BackupContents {
     reminders: lastVersions(data.reminders).filter((reminder) => !isDeleted(reminder)).length,
     ticks: data.ticks.length,
     weighIns: data.weighIns.length,
+    answers: data.answers.length,
+    settings: data.settings,
   }
 }
 
@@ -100,14 +105,14 @@ export const hideNudge = ({ exports }: SavedData, now: Date): Change => ({
 
 export type BackupNudge = 'never exported' | 'old export'
 
-const mostDaysWithoutExport = 30
+export const mostDaysWithoutExport = 30
 const daysHidden = 7
 const workoutsBeforeNudge = 3
 
 /**
- * Whether to suggest an export, only once a workout has ended. There is no need to
- * look for unsaved changes: the workout just ended is one, being newer than any
- * export old enough to matter.
+ * Whether to suggest an export. It is about a workout that has ended, by itself or
+ * not, and is not in the last export. It stays until answered, but never shows
+ * during a workout.
  */
 export function backupNudge(
   { workouts, exports: { lastExportAt, nudgeHiddenAt } }: SavedData,
@@ -115,12 +120,13 @@ export function backupNudge(
   now: Date,
   timeZone: string,
 ): BackupNudge | null {
-  if (status !== 'ended') return null
+  if (status === 'in progress') return null
   // In days, so that a workout at the same hour a week later is a week later.
   const daysSince = (moment: number) => daysBetween(dayOf(new Date(moment), timeZone), dayOf(now, timeZone))
   if (nudgeHiddenAt !== null && daysSince(nudgeHiddenAt) < daysHidden) return null
   if (lastExportAt === null) return workouts.length >= workoutsBeforeNudge ? 'never exported' : null
-  return daysSince(lastExportAt) > mostDaysWithoutExport ? 'old export' : null
+  const hasNewWorkout = workouts.some(({ startedAt }) => startedAt > lastExportAt)
+  return hasNewWorkout && daysSince(lastExportAt) > mostDaysWithoutExport ? 'old export' : null
 }
 
 // The rest checks a file. Whatever passes is saved as it is, so anything the app relies on has to be checked.
@@ -138,12 +144,13 @@ const recordOf =
 
 const isText: Check = (value) => typeof value === 'string' && value !== ''
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 1
-/** In the range that dates can have. */
-const isMoment: Check = (value) => typeof value === 'number' && !Number.isNaN(new Date(value).getTime())
+/** Days are counted one by one in places, so a year far away would never be reached. */
+const isMoment: Check = (value) =>
+  typeof value === 'number' && value >= Date.UTC(2000, 0) && value < Date.UTC(3000, 0)
 const isWeight: Check = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0
 const isDay: Check = (value) =>
   typeof value === 'string' &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  /^2\d{3}-\d{2}-\d{2}$/.test(value) &&
   !Number.isNaN(Date.parse(value)) &&
   new Date(value).toISOString().startsWith(value)
 const isClockTime: Check = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)

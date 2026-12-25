@@ -77,8 +77,8 @@ export function SettingsScreen({
         <button type="button" className="action" disabled={exporting} onClick={onExport}>
           Export
         </button>
-        <ImportBackup onPhone={saved} timeZone={timeZone} onExport={onExport} onImport={onImport} />
-        <EraseData onExport={onExport} onErase={onErase} />
+        <ImportBackup onPhone={saved} timeZone={timeZone} onExport={onExport} exporting={exporting} onImport={onImport} />
+        <EraseData onExport={onExport} exporting={exporting} onErase={onErase} />
       </section>
     </>
   )

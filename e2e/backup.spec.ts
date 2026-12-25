@@ -202,3 +202,32 @@ test('data that cannot be opened can be replaced by a backup', async ({ page }) 
   await page.reload()
   await expect(page.getByText('Workout complete')).toBeVisible()
 })
+
+test('an import that fails after the broken data is gone never leads to an empty app', async ({ page }) => {
+  await fakeShareSheet(page)
+  const file = await exportOneWorkout(page)
+  // Nothing opens on this visit, before or after deleting the database.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('deleted')) return
+    const { deleteDatabase } = IDBFactory.prototype
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('Broken', 'UnknownError')
+    }
+    IDBFactory.prototype.deleteDatabase = function (name) {
+      sessionStorage.setItem('deleted', 'yes')
+      return deleteDatabase.call(this, name)
+    }
+  })
+  await page.reload()
+  await choose(page, file.text)
+  await comparison(page).getByRole('button', { name: 'Replace' }).click()
+  await expect(page.getByRole('alert')).toHaveText("Couldn't import. Try again.")
+
+  await page.reload()
+  await expect(page.getByText("Couldn't open your data.")).toBeVisible()
+  await choose(page, file.text)
+  await comparison(page).getByRole('button', { name: 'Replace' }).click()
+  await expect(page.getByText('Workout complete')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Workout complete')).toBeVisible()
+})
