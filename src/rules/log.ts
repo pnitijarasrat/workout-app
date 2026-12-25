@@ -59,6 +59,8 @@ export type SavedData = {
   /** Every stay in a time zone, in order. */
   timeZones: SavedTimeZone[]
   exports: SavedExports
+  /** Whether the first-run setup was confirmed on this phone, or replaced by an import. */
+  firstRunDone: boolean
 }
 
 export const noData: SavedData = {
@@ -73,6 +75,7 @@ export const noData: SavedData = {
   settings: defaultSettings,
   timeZones: [],
   exports: { lastExportAt: null, nudgeHiddenAt: null },
+  firstRunDone: false,
 }
 
 /** What one action saves. All of it is saved, or none. */
@@ -94,6 +97,7 @@ export type Change = {
   settings?: Settings
   timeZones?: SavedTimeZone[]
   exports?: SavedExports
+  firstRunDone?: boolean
 }
 
 /** What identifies a set. */
@@ -112,7 +116,7 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
   const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [], putReminder } = change
   const { deleteReminders = [], putTick, deleteTick, putWeighIn } = change
   const { rest = saved.rest, settings = saved.settings, timeZones = saved.timeZones } = change
-  const { exports = saved.exports } = change
+  const { exports = saved.exports, firstRunDone = saved.firstRunDone } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
   )
@@ -151,6 +155,7 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
     settings,
     timeZones,
     exports,
+    firstRunDone,
   }
 }
 

@@ -13,7 +13,7 @@ import type { WorkoutToShow } from './workout'
 export type SavedExports = { lastExportAt: number | null; nudgeHiddenAt: number | null }
 
 /** Everything but the app state, which is of one phone only. */
-export type BackupData = Omit<SavedData, 'rest' | 'timeZones' | 'exports'>
+export type BackupData = Omit<SavedData, 'rest' | 'timeZones' | 'exports' | 'firstRunDone'>
 
 export type Backup = { exportedAt: Date; data: BackupData }
 
@@ -28,7 +28,7 @@ const formatVersion = 1
 
 /** The file for a backup, named without its extension. */
 export function makeBackup(saved: SavedData, now: Date, timeZone: string): { name: string; text: string } {
-  const { rest, timeZones, exports, ...data } = saved
+  const { rest, timeZones, exports, firstRunDone, ...data } = saved
   const file = { app, formatVersion, exportedAt: now.toISOString(), data: data satisfies BackupData }
   return { name: `workout-backup-${dayOf(now, timeZone)}`, text: JSON.stringify(file, null, 2) }
 }
@@ -62,6 +62,7 @@ export function restoreBackup({ exportedAt, data }: Backup, onPhone: SavedData |
     timeZones: onPhone?.timeZones ?? noData.timeZones,
     // The file itself is a backup of all of this.
     exports: { lastExportAt: exportedAt.getTime(), nudgeHiddenAt: null },
+    firstRunDone: true,
   }
 }
 

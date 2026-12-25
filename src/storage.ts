@@ -28,7 +28,7 @@ interface Schema extends DBSchema {
   /** One record, under the key 'settings'. */
   settings: { key: 'settings'; value: Settings }
   /** Of this phone only, so never part of a backup. Each key has its own kind of value. */
-  appState: { key: 'rest' | 'timeZones' | 'exports'; value: SavedRest | SavedTimeZone[] | SavedExports }
+  appState: { key: 'rest' | 'timeZones' | 'exports' | 'firstRunDone'; value: SavedRest | SavedTimeZone[] | SavedExports | boolean }
 }
 
 const everyStore = [
@@ -120,6 +120,7 @@ export async function load(): Promise<SavedData> {
       rest,
       timeZones,
       exports,
+      firstRunDone,
     ] = await Promise.all([
       tx.objectStore('workouts').getAll(),
       tx.objectStore('sets').getAll(),
@@ -132,6 +133,7 @@ export async function load(): Promise<SavedData> {
       tx.objectStore('appState').get('rest') as Promise<SavedRest | undefined>,
       tx.objectStore('appState').get('timeZones') as Promise<SavedTimeZone[] | undefined>,
       tx.objectStore('appState').get('exports') as Promise<SavedExports | undefined>,
+      tx.objectStore('appState').get('firstRunDone') as Promise<boolean | undefined>,
       tx.done,
     ])
     return {
@@ -146,6 +148,8 @@ export async function load(): Promise<SavedData> {
       settings: { ...defaultSettings, ...settings },
       timeZones: timeZones ?? [],
       exports: exports ?? noData.exports,
+      // Before there was a first run, using the app left a workout or a time zone behind.
+      firstRunDone: firstRunDone ?? (workouts.length > 0 || timeZones !== undefined),
     }
   })
 }
@@ -176,7 +180,7 @@ function write(startWrites: (tx: WriteTransaction) => unknown[]): Promise<void> 
 export function save(change: Change): Promise<void> {
   const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [] } = change
   const { putReminder, deleteReminders = [], putTick, deleteTick, putWeighIn, deleteWeighIn } = change
-  const { rest, settings, timeZones, exports } = change
+  const { rest, settings, timeZones, exports, firstRunDone } = change
   return write((tx) => {
     const workouts = tx.objectStore('workouts')
     const sets = tx.objectStore('sets')
@@ -198,6 +202,7 @@ export function save(change: Change): Promise<void> {
       rest === null && appState.delete('rest'),
       timeZones && appState.put(timeZones, 'timeZones'),
       exports && appState.put(exports, 'exports'),
+      firstRunDone !== undefined && appState.put(firstRunDone, 'firstRunDone'),
       settings && tx.objectStore('settings').put(settings, 'settings'),
     ]
   })
@@ -206,7 +211,7 @@ export function save(change: Change): Promise<void> {
 /** Replaces everything stored, or rejects having changed nothing. */
 export function replaceAll(saved: SavedData): Promise<void> {
   const { workouts, sets, planChanges, answers, reminders, ticks, weighIns } = saved
-  const { rest, settings, timeZones, exports } = saved
+  const { rest, settings, timeZones, exports, firstRunDone } = saved
   return write((tx) => {
     const clears = everyStore.map((name) => tx.objectStore(name).clear())
     const appState = tx.objectStore('appState')
@@ -224,6 +229,7 @@ export function replaceAll(saved: SavedData): Promise<void> {
         rest && appState.put(rest, 'rest'),
         appState.put(timeZones, 'timeZones'),
         appState.put(exports, 'exports'),
+        appState.put(firstRunDone, 'firstRunDone'),
       ],
     }
     return [...clears, ...Object.values(puts).flat()]

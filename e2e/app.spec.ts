@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, nothingStored, type Page, test } from './installedApp'
 import { preview } from 'vite'
 
 const setRow = (page: Page, exercise: string, number: number) =>
@@ -56,6 +56,9 @@ test('after the first load, the app reloads and works with no connection', async
   const url = server.resolvedUrls!.local[0]!
   try {
     await page.goto(url)
+    // Another port is another address, with its own storage.
+    await page.getByRole('button', { name: 'Start' }).click()
+    await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready
     })
@@ -313,45 +316,49 @@ test('editing sets and reps applies now, or next time once a set is logged', asy
   await expect(page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')).toHaveCount(4)
 })
 
-test('data saved before the plan could change still opens', async ({ page }) => {
-  // An empty page at the app's address, to save data before the app starts.
-  await page.route('**/old-data', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
-  await page.goto('./old-data')
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('workout-app', 2)
-        request.onupgradeneeded = () => {
-          const db = request.result
-          db.createObjectStore('workouts', { keyPath: 'id' })
-          db.createObjectStore('sets', { keyPath: ['workoutId', 'exerciseId', 'number'] })
-          db.createObjectStore('settings')
-          db.createObjectStore('appState')
-          const { transaction } = request
-          const startedAt = Date.now()
-          const day = new Date(startedAt + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-          transaction!.objectStore('workouts').put({ id: 'old', key: 'A', day, startedAt, endedAt: null })
-          transaction!.objectStore('sets').put({
-            workoutId: 'old',
-            exerciseId: 'goblet-squat',
-            number: 1,
-            weightKg: 10,
-            reps: 12,
-            target: { weightKg: 10, reps: null, repRange: { min: 10, max: 20 } },
-          })
-        }
-        request.onsuccess = () => {
-          request.result.close()
-          resolve()
-        }
-        request.onerror = () => reject(request.error)
-      }),
-  )
-  await page.goto('./')
+test.describe('with older data', () => {
+  test.use(nothingStored)
 
-  await page.getByRole('button', { name: /Goblet squat/ }).click()
-  await expect(page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')).toHaveCount(3)
-  await expect(setBox(page, 'Goblet squat', 1)).toBeChecked()
+  test('data saved before the plan could change still opens', async ({ page }) => {
+    // An empty page at the app's address, to save data before the app starts.
+    await page.route('**/old-data', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
+    await page.goto('./old-data')
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open('workout-app', 2)
+          request.onupgradeneeded = () => {
+            const db = request.result
+            db.createObjectStore('workouts', { keyPath: 'id' })
+            db.createObjectStore('sets', { keyPath: ['workoutId', 'exerciseId', 'number'] })
+            db.createObjectStore('settings')
+            db.createObjectStore('appState')
+            const { transaction } = request
+            const startedAt = Date.now()
+            const day = new Date(startedAt + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+            transaction!.objectStore('workouts').put({ id: 'old', key: 'A', day, startedAt, endedAt: null })
+            transaction!.objectStore('sets').put({
+              workoutId: 'old',
+              exerciseId: 'goblet-squat',
+              number: 1,
+              weightKg: 10,
+              reps: 12,
+              target: { weightKg: 10, reps: null, repRange: { min: 10, max: 20 } },
+            })
+          }
+          request.onsuccess = () => {
+            request.result.close()
+            resolve()
+          }
+          request.onerror = () => reject(request.error)
+        }),
+    )
+    await page.goto('./')
+
+    await page.getByRole('button', { name: /Goblet squat/ }).click()
+    await expect(page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')).toHaveCount(3)
+    await expect(setBox(page, 'Goblet squat', 1)).toBeChecked()
+  })
 })
 
 /** Saves workouts, two days apart, that each did these exercises for the same reps on 3 sets. The last was B, two days before now. */

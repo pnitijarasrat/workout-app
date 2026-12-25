@@ -366,6 +366,19 @@ h2 {
   font-weight: 600;
 }
 
+header + .training-days {
+  padding-top: 20px;
+}
+
+.steps {
+  padding: 16px 20px 16px 44px;
+  list-style: decimal;
+}
+
+.steps li {
+  padding: 8px 0 8px 4px;
+}
+
 .empty {
   padding: 8px 20px;
 }

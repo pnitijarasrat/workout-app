@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './installedApp'
 
 const row = (page: Page, name: string) => page.getByRole('checkbox', { name })
 const tab = (page: Page, name: string | RegExp) => page.getByRole('navigation').getByRole('button', { name })
