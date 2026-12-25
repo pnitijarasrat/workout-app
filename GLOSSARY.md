@@ -22,6 +22,10 @@ _Avoid_: Session, training
 One recorded bout of an exercise, consisting of a weight and a number of reps.
 _Avoid_: Round
 
+**Superset**:
+Two exercises done as alternating sets, with a rest after each set.
+_Avoid_: Pair, circuit
+
 **Target**:
 The weight and reps the app proposes for a set before it is performed. The user can always override it.
 _Avoid_: Goal, prescription
