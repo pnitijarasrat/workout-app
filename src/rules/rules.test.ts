@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest'
-import { allExercises, swapAlternatives, workoutToShow } from './index'
+import { allExercises, noData, swapAlternatives, workoutToShow } from './index'
 
 test('Workout A is shown as three supersets with sets, rep ranges and starting weights', () => {
-  const workout = workoutToShow()
+  const workout = workoutToShow(noData, new Date('2026-01-02T18:00:00Z'), 'UTC')
 
   expect(workout.name).toBe('Workout A')
   expect(
     workout.supersets.map((superset) =>
       superset.map(({ exercise, sets }) => [
         exercise.name,
-        sets.map(({ weightKg, repRange }) => [weightKg, repRange.min, repRange.max]),
+        sets.map(({ target: { weightKg, repRange } }) => [weightKg, repRange.min, repRange.max]),
       ]),
     ),
   ).toEqual([

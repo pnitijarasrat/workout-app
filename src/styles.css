@@ -89,7 +89,7 @@ h2 {
   font: inherit;
 }
 
-.exercise button {
+.exercise h3 button {
   display: flex;
   gap: 12px;
   align-items: baseline;
@@ -118,18 +118,88 @@ h2 {
 
 .exercise li {
   display: grid;
-  grid-template-columns: 18px 1fr 1fr;
+  grid-template-columns: 18px 1fr 1fr 48px;
   align-items: center;
   height: 54px;
-  padding: 0 20px;
-  font-weight: 600;
-  text-align: center;
+  padding: 0 12px 0 20px;
 }
 
 .exercise .number {
   color: var(--ink-muted);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stepper button {
+  width: 40px;
+  height: 48px;
+  color: var(--accent);
+  font-size: 22px;
+  text-align: center;
+}
+
+.stepper .value {
+  min-width: 46px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.stepper small {
+  color: var(--ink-muted);
+  font-size: 13px;
   font-weight: 400;
-  text-align: left;
+}
+
+.tick {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+}
+
+.tick span {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1.5px solid #7d8984;
+  border-radius: 5px;
+  color: #fff;
+  font-weight: 700;
+}
+
+.tick[aria-checked='true'] span {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.action {
+  width: 100%;
+  padding: 18px 20px;
+  border-top: 1px solid var(--rule);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.problem {
+  justify-content: center;
+  text-align: center;
+}
+
+.problem .action {
+  border: 0;
+  text-align: center;
+}
+
+.save-failed {
+  padding: 14px 20px;
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
 }
 
 nav {

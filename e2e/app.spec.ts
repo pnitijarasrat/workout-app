@@ -1,6 +1,12 @@
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { preview } from 'vite'
+
+const setRow = (page: Page, exercise: string, number: number) =>
+  page.getByRole('list', { name: `${exercise} sets` }).getByRole('listitem').nth(number - 1)
+
+const setBox = (page: Page, exercise: string, number: number) =>
+  setRow(page, exercise, number).getByRole('checkbox')
 
 test('opening the app shows Workout A, and an exercise expands to its cue and sets', async ({ page }) => {
   await page.goto('./')
@@ -20,7 +26,7 @@ test('opening the app shows Workout A, and an exercise expands to its cue and se
   const sets = page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')
   await expect(sets).toHaveCount(3)
   await expect(sets.first()).toContainText('10 kg')
-  await expect(sets.first()).toContainText('10-20 reps')
+  await expect(sets.first()).toContainText('10 reps')
 
   await squat.click()
   await expect(sets).toHaveCount(0)
@@ -61,7 +67,11 @@ test('after the first load, the app reloads and works with no connection', async
   await page.reload()
 
   await page.getByRole('button', { name: /Goblet squat/ }).click()
-  await expect(page.getByRole('list', { name: 'Goblet squat sets' })).toBeVisible()
+  await setBox(page, 'Goblet squat', 1).click()
+  await expect(page.getByRole('list', { name: 'Lateral raise sets' })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await expect(setBox(page, 'Goblet squat', 1)).toBeChecked()
 })
 
 test('the app contacts nothing outside its own path', async ({ page, context, baseURL }) => {
@@ -78,4 +88,162 @@ test('the app contacts nothing outside its own path', async ({ page, context, ba
 
   expect(requested).toContain(baseURL)
   expect(requested.filter((url) => !url.startsWith(baseURL!))).toEqual([])
+})
+
+test('a ticked set moves to its superset partner and is still there after reopening', async ({ page, context }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await setRow(page, 'Goblet squat', 1).getByRole('button', { name: 'More weight' }).click()
+  await setRow(page, 'Goblet squat', 1).getByRole('button', { name: 'More reps' }).click()
+  await expect(setRow(page, 'Goblet squat', 3)).toContainText('12 kg')
+  await setBox(page, 'Goblet squat', 1).click()
+
+  await expect(page.getByRole('list', { name: 'Lateral raise sets' })).toBeVisible()
+  await page.close()
+
+  const reopened = await context.newPage()
+  await reopened.goto('./')
+  await reopened.getByRole('button', { name: /Goblet squat/ }).click()
+  await expect(setBox(reopened, 'Goblet squat', 1)).toBeChecked()
+  await expect(setRow(reopened, 'Goblet squat', 1)).toContainText('12 kg')
+  await expect(setRow(reopened, 'Goblet squat', 1)).toContainText('11 reps')
+  await expect(setRow(reopened, 'Goblet squat', 2)).toContainText('12 kg')
+  await expect(setBox(reopened, 'Goblet squat', 2)).not.toBeChecked()
+
+  // Unticking keeps the numbers on screen, ready to correct.
+  await setBox(reopened, 'Goblet squat', 1).click()
+  await expect(setBox(reopened, 'Goblet squat', 1)).not.toBeChecked()
+  await expect(setRow(reopened, 'Goblet squat', 1)).toContainText('11 reps')
+})
+
+test('bodyweight sets show only reps, and a whole workout leads to the other one', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T18:00:00') })
+  await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  for (const superset of [
+    ['Goblet squat', 'Lateral raise'],
+    ['Floor press', 'One-arm row'],
+    ['Romanian deadlift', 'Curl'],
+  ]) {
+    for (const number of [1, 2, 3]) {
+      for (const exercise of superset) await setBox(page, exercise, number).click()
+    }
+  }
+  await expect(page.getByText('Workout complete')).toBeVisible()
+
+  await setBox(page, 'Curl', 3).click()
+  await expect(page.getByText('Workout complete')).toBeHidden()
+  await page.getByRole('button', { name: 'Finish workout' }).click()
+  await expect(page.getByText('Workout complete')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Go to Workout B' }).click()
+  await expect(page.getByRole('heading', { name: 'Workout B' })).toBeVisible()
+  await page.getByRole('button', { name: /Push-up/ }).click()
+  await expect(setRow(page, 'Push-up', 1)).toContainText('8 reps')
+  await expect(setRow(page, 'Push-up', 1)).not.toContainText('kg')
+  await expect(page.getByRole('button', { name: 'More weight' })).toHaveCount(0)
+})
+
+test('a forgotten workout ends at 3:00 am while the app stays open', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T23:00:00') })
+  await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await setBox(page, 'Goblet squat', 1).click()
+  await expect(page.getByRole('button', { name: 'Finish workout' })).toBeVisible()
+
+  await page.clock.fastForward('03:59:00')
+  await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+  await page.clock.fastForward('01:10')
+  await expect(page.getByRole('heading', { name: 'Workout B' })).toBeVisible()
+})
+
+test('a failed save leaves the set unticked and says so', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put
+      throw new DOMException('Full', 'QuotaExceededError')
+    }
+  })
+
+  await setBox(page, 'Goblet squat', 1).click()
+  await expect(page.getByRole('alert')).toHaveText("Couldn't save. Try again.")
+  await expect(setBox(page, 'Goblet squat', 1)).not.toBeChecked()
+
+  await setBox(page, 'Goblet squat', 1).click()
+  await expect(page.getByRole('list', { name: 'Lateral raise sets' })).toBeVisible()
+  await expect(page.getByRole('alert')).toBeHidden()
+})
+
+test('a failed save is still reported when a quick second tick is saved', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put
+      throw new DOMException('Full', 'QuotaExceededError')
+    }
+    const boxes = document.querySelectorAll<HTMLElement>('[role=checkbox]')
+    boxes[0]!.click()
+    boxes[1]!.click()
+  })
+
+  await expect(page.getByRole('list', { name: 'Lateral raise sets' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText("Couldn't save. Try again.")
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await expect(setBox(page, 'Goblet squat', 1)).not.toBeChecked()
+  await expect(setBox(page, 'Goblet squat', 2)).toBeChecked()
+})
+
+test("unticking the second workout's only set after reopening stays on that workout", async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T18:00:00') })
+  await page.goto('./')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await setBox(page, 'Goblet squat', 1).click()
+  await page.getByRole('button', { name: 'Finish workout' }).click()
+  await page.getByRole('button', { name: 'Go to Workout B' }).click()
+  await page.getByRole('button', { name: /Split squat/ }).click()
+  await setRow(page, 'Split squat', 1).getByRole('button', { name: 'More reps' }).click()
+  await page.clock.fastForward(1000)
+  await setBox(page, 'Split squat', 1).click()
+  await expect(page.getByRole('list', { name: 'Overhead press sets' })).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: /Split squat/ }).click()
+  await setBox(page, 'Split squat', 1).click()
+  await expect(setBox(page, 'Split squat', 1)).not.toBeChecked()
+  await expect(page.getByRole('heading', { name: 'Workout B' })).toBeVisible()
+  await expect(setRow(page, 'Split squat', 1)).toContainText('9 reps')
+})
+
+test('data that cannot be opened is never shown as an empty app', async ({ page }) => {
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open
+    IDBFactory.prototype.open = function () {
+      IDBFactory.prototype.open = open
+      throw new DOMException('Broken', 'UnknownError')
+    }
+  })
+  await page.goto('./')
+
+  await expect(page.getByText("Couldn't open your data.")).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Workout A' })).toBeHidden()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+})
+
+test('the app asks for persistent storage on first use', async ({ page }) => {
+  await page.addInitScript(() => {
+    StorageManager.prototype.persisted = async () => false
+    StorageManager.prototype.persist = async () => {
+      document.documentElement.dataset.askedToPersist = 'yes'
+      return true
+    }
+  })
+  await page.goto('./')
+
+  await expect(page.locator('html')).toHaveAttribute('data-asked-to-persist', 'yes')
 })
