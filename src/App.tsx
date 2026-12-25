@@ -14,12 +14,14 @@ import {
   type Drafts,
   type Edit,
   editableReminders,
+  correctSet,
   editExercise,
   editReminder,
   endRest,
   type ExerciseId,
   type ExerciseToShow,
   finishWorkout,
+  historyToShow,
   keepAllGoing,
   keepLogged,
   logSet,
@@ -40,6 +42,7 @@ import {
   workoutToShow,
 } from './rules'
 import { ChecklistScreen, type OpenReminder } from './screens/ChecklistScreen'
+import { HistoryScreen } from './screens/HistoryScreen'
 import { RestBar } from './screens/RestBar'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { prepareSound } from './sound'
@@ -72,6 +75,8 @@ type TabsProps = { saved: SavedData } & Pick<ReturnType<typeof useSavedData>, 's
 function Tabs({ saved, saveFailed, act, record }: TabsProps) {
   const now = useNow(saved.rest && saved.rest.endsAt > Date.now() ? 250 : 10_000)
   const [tab, setTab] = useState<Tab>(() => openingTab(saved, now, localTimeZone()))
+  /** History covers either tab, until a tab is tapped. */
+  const [historyOpen, setHistoryOpen] = useState(false)
   // Kept here so they survive a visit to the other tab.
   const [openId, setOpenId] = useState<ExerciseId | null>(null)
   const [scrollRequest, setScrollRequest] = useState(0)
@@ -157,16 +162,32 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
     void act(() => toggleRow(checklist, row, time, localTimeZone()))
   }
 
+  function showTab(name: Tab) {
+    setTab(name)
+    setHistoryOpen(false)
+  }
+
   function goTo(id: ExerciseId) {
-    setTab('Workout')
+    showTab('Workout')
     setOpenId(id)
     setScrollRequest((count) => count + 1)
   }
 
   return (
     <div className="app">
-      <main key={tab}>
-        {tab === 'Workout' ? (
+      <main key={historyOpen ? 'History' : tab}>
+        {!historyOpen && (
+          <button type="button" className="history-button" aria-label="History" onClick={() => setHistoryOpen(true)}>
+            <HistoryIcon />
+          </button>
+        )}
+        {historyOpen ? (
+          <HistoryScreen
+            history={historyToShow(saved, now, localTimeZone())}
+            onCorrect={async (set, correction) => (await act((data) => correctSet(data, set, correction))) !== null}
+            onClose={() => setHistoryOpen(false)}
+          />
+        ) : tab === 'Workout' ? (
           <WorkoutScreen
             workout={workout}
             openId={openId}
@@ -221,9 +242,9 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
             <button
               key={name}
               type="button"
-              aria-current={name === tab ? 'page' : undefined}
+              aria-current={name === tab && !historyOpen ? 'page' : undefined}
               aria-label={due > 0 ? `${name}, ${due} due` : undefined}
-              onClick={() => setTab(name)}
+              onClick={() => showTab(name)}
             >
               {name}
               {due > 0 && <span className="count">{due}</span>}
@@ -232,5 +253,14 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
         })}
       </nav>
     </div>
+  )
+}
+
+/** A clock with an arrow running back around it. */
+function HistoryIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 4v5h5M4.6 9A8.5 8.5 0 1 1 3.5 13M12 8v4.5l3 2" />
+    </svg>
   )
 }

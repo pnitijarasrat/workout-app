@@ -1,0 +1,84 @@
+import { expect, type Page, test } from '@playwright/test'
+
+const openHistory = (page: Page) => page.getByRole('button', { name: 'History' }).click()
+
+const tick = (page: Page, exercise: string, number: number) =>
+  page.getByRole('list', { name: `${exercise} sets` }).getByRole('checkbox', { name: `Set ${number}` }).click()
+
+test('history opens from both tabs and says when there is nothing yet', async ({ page }) => {
+  await page.goto('./')
+  await openHistory(page)
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
+  await expect(page.getByText(/^No past workouts yet/)).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Checklist' }).click()
+  await openHistory(page)
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
+  await page.getByRole('button', { name: 'Checklist' }).click()
+  await expect(page.getByRole('heading', { name: 'Checklist' })).toBeVisible()
+})
+
+test('a past set is corrected, which changes the next target and lasts after reopening', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T18:00:00') })
+  await page.goto('./')
+  await page.getByRole('button', { name: /Romanian deadlift/ }).click()
+  await tick(page, 'Romanian deadlift', 1)
+  await page.getByRole('button', { name: 'Finish workout' }).click()
+  await page.getByRole('button', { name: 'Go to Workout B' }).click()
+  const deadlift = page.getByRole('button', { name: /Romanian deadlift/ })
+  await expect(deadlift).toContainText('9/8-15/8-15, 10 kg')
+
+  await openHistory(page)
+  await page.getByRole('button', { name: /Workout A.*2 Jan 2026/ }).click()
+  const set = page.getByRole('list', { name: 'Romanian deadlift sets' }).getByRole('listitem')
+  await set.getByRole('button', { name: 'Correct set 1' }).click()
+  await set.getByRole('button', { name: 'More weight' }).click()
+  await set.getByRole('button', { name: 'More reps' }).click()
+  await set.getByRole('button', { name: 'Save' }).click()
+  await expect(set.getByRole('button', { name: 'Correct set 1' })).toBeVisible()
+  await expect(set).toContainText('12 kg')
+  await expect(set).toContainText('9 reps')
+
+  await page.getByRole('button', { name: 'Workout', exact: true }).click()
+  await expect(deadlift).toContainText('12 kg')
+
+  await page.reload()
+  await openHistory(page)
+  await page.getByRole('button', { name: /Workout A/ }).click()
+  await expect(set).toContainText('12 kg')
+})
+
+test('an exercise shows its progress as a line, with weight and reps', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T18:00:00') })
+  await page.goto('./')
+  await page.getByRole('button', { name: /Romanian deadlift/ }).click()
+  await tick(page, 'Romanian deadlift', 1)
+  await page.getByRole('button', { name: 'Finish workout' }).click()
+
+  await openHistory(page)
+  await page.getByRole('button', { name: 'Exercises' }).click()
+  await page.getByRole('button', { name: /Romanian deadlift/ }).click()
+  await expect(page.getByText('The line starts after the next time.')).toBeVisible()
+
+  await page.clock.setSystemTime(new Date('2026-01-04T18:00:00'))
+  await page.reload()
+  await page.getByRole('button', { name: /Romanian deadlift/ }).click()
+  await tick(page, 'Romanian deadlift', 1)
+  await page.getByRole('button', { name: /Push-up/ }).click()
+  await tick(page, 'Push-up', 1)
+  await page.getByRole('button', { name: 'Finish workout' }).click()
+
+  await openHistory(page)
+  await page.getByRole('button', { name: 'Exercises' }).click()
+  await expect(page.getByRole('button', { name: /Push-up/ })).toContainText('8 reps')
+  await page.getByRole('button', { name: /Romanian deadlift/ }).click()
+  await expect(
+    page.getByRole('img', { name: 'Romanian deadlift, from 10 kg × 8 to 10 kg × 9' }),
+  ).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Romanian deadlift progress' }).getByRole('listitem')).toHaveText([
+    /4 Jan 2026.*10 kg × 9/,
+    /2 Jan 2026.*10 kg × 8/,
+  ])
+})

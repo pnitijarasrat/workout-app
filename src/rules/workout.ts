@@ -179,6 +179,9 @@ export function changeWeight(
     .reduce((all, candidate) => editDraft(all, exercise.id, candidate.number, { weightKg }), drafts)
 }
 
+/** One rep more or fewer, but never none. */
+export const stepReps = (reps: number, step: 1 | -1) => Math.max(1, reps + step)
+
 /** Moves a set's reps by one. Other sets keep theirs. */
 export function changeReps(
   drafts: Drafts,
@@ -188,7 +191,7 @@ export function changeReps(
 ): Drafts {
   const set = sets.find((candidate) => candidate.number === number)
   if (!set) return drafts
-  return editDraft(drafts, exercise.id, number, { reps: Math.max(1, set.reps + step) })
+  return editDraft(drafts, exercise.id, number, { reps: stepReps(set.reps, step) })
 }
 
 /** Keeps an unticked set's logged weight and reps on screen, ready to correct. */

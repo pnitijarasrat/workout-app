@@ -234,7 +234,7 @@ const extraReps = 5
 const isLight = (body: Exercise['body'], weightKg: number) => body === 'upper' && weightKg <= lightKg
 
 /** The most reps any target asks for. */
-const mostReps = 30
+export const mostReps = 30
 
 /** Whether there is no weight to add: at the heaviest the dumbbells go, or on bodyweight. */
 const isHeaviest = (weightKg: number | null) => weightKg === null || stepWeight(weightKg, 1) === weightKg
@@ -257,7 +257,7 @@ function repsNeeded(
 }
 
 /** The weight used for most sets, or the later one if tied. */
-function weightUsed(done: SavedSet[]): number | null {
+export function weightUsed(done: SavedSet[]): number | null {
   const fromLastSet = done.toSorted((a, b) => b.number - a.number).map(({ weightKg }) => weightKg)
   const count = (weightKg: number | null) => fromLastSet.filter((other) => other === weightKg).length
   return fromLastSet.reduce((most, weightKg) => (count(weightKg) > count(most) ? weightKg : most))

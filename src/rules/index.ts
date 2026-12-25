@@ -16,6 +16,17 @@ export {
 export { allWeekdays, dayOf, type Weekday } from './day'
 export { type Exercise, type ExerciseId, allExercises, swapAlternatives } from './exercises'
 export {
+  changeCorrection,
+  type Correction,
+  type CorrectionPart,
+  correctSet,
+  type ExerciseProgress,
+  type HistoryToShow,
+  historyToShow,
+  type PastWorkout,
+  type ProgressPoint,
+} from './history'
+export {
   applyChange,
   type Change,
   finishWorkout,
@@ -24,6 +35,7 @@ export {
   type SavedData,
   type SavedSet,
   type SavedWorkout,
+  type SetKey,
   unlogSet,
   workoutBefore,
 } from './log'

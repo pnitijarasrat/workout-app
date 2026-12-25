@@ -90,7 +90,7 @@ export type Change = {
 /** What identifies a set. */
 export type SetKey = Pick<SavedSet, 'workoutId' | 'exerciseId' | 'number'>
 
-const sameSet = (a: SetKey, b: SetKey) =>
+export const sameSet = (a: SetKey, b: SetKey) =>
   a.workoutId === b.workoutId && a.exerciseId === b.exerciseId && a.number === b.number
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
