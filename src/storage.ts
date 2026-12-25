@@ -9,6 +9,7 @@ import {
   type SavedRest,
   type SavedSet,
   type SavedTick,
+  type SavedTimeZone,
   type SavedWorkout,
   type Settings,
 } from './rules'
@@ -22,8 +23,8 @@ interface Schema extends DBSchema {
   ticks: { key: [string, string, number]; value: SavedTick }
   /** One record, under the key 'settings'. */
   settings: { key: 'settings'; value: Settings }
-  /** Of this moment only, so never part of a backup. */
-  appState: { key: 'rest'; value: SavedRest }
+  /** Of this phone only, so never part of a backup. Each key has its own kind of value. */
+  appState: { key: 'rest' | 'timeZones'; value: SavedRest | SavedTimeZone[] }
 }
 
 const everyStore = [
@@ -91,7 +92,7 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
 export function load(): Promise<SavedData> {
   return withDatabase(async (db) => {
     const tx = db.transaction(everyStore)
-    const [workouts, sets, planChanges, answers, reminders, ticks, settings, rest] = await Promise.all([
+    const [workouts, sets, planChanges, answers, reminders, ticks, settings, rest, timeZones] = await Promise.all([
       tx.objectStore('workouts').getAll(),
       tx.objectStore('sets').getAll(),
       tx.objectStore('planChanges').getAll(),
@@ -99,7 +100,8 @@ export function load(): Promise<SavedData> {
       tx.objectStore('reminders').getAll(),
       tx.objectStore('ticks').getAll(),
       tx.objectStore('settings').get('settings'),
-      tx.objectStore('appState').get('rest'),
+      tx.objectStore('appState').get('rest') as Promise<SavedRest | undefined>,
+      tx.objectStore('appState').get('timeZones') as Promise<SavedTimeZone[] | undefined>,
       tx.done,
     ])
     return {
@@ -111,6 +113,7 @@ export function load(): Promise<SavedData> {
       ticks,
       rest: rest ?? null,
       settings: { ...defaultSettings, ...settings },
+      timeZones: timeZones ?? [],
     }
   })
 }
@@ -118,7 +121,7 @@ export function load(): Promise<SavedData> {
 /** Saves one action in full, or rejects having saved none of it. */
 export function save(change: Change): Promise<void> {
   const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [] } = change
-  const { putReminder, putTick, deleteTick, rest, settings } = change
+  const { putReminder, deleteReminders = [], putTick, deleteTick, rest, settings, timeZones } = change
   return withDatabase(async (db) => {
     // Strict: resolves only once the data has reached the phone's storage.
     const tx = db.transaction(everyStore, 'readwrite', { durability: 'strict' })
@@ -134,10 +137,12 @@ export function save(change: Change): Promise<void> {
         putPlanChange && tx.objectStore('planChanges').put(putPlanChange),
         ...putAnswers.map((answer) => tx.objectStore('answers').put(answer)),
         putReminder && tx.objectStore('reminders').put(putReminder),
+        ...deleteReminders.map(({ id, fromDay }) => tx.objectStore('reminders').delete([id, fromDay])),
         putTick && tx.objectStore('ticks').put(putTick),
         deleteTick && tx.objectStore('ticks').delete(tickKey(deleteTick)),
         rest && appState.put(rest, 'rest'),
         rest === null && appState.delete('rest'),
+        timeZones && appState.put(timeZones, 'timeZones'),
         settings && tx.objectStore('settings').put(settings, 'settings'),
       ])
     } catch (error) {

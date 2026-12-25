@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { applyChange, type Change, type SavedData } from './rules'
 import { askForPersistentStorage, load, save } from './storage'
 
+type Action = (saved: SavedData) => Change
+
 /** The saved data, and the one way to change it: save first, show after. */
 export function useSavedData() {
   const [saved, setSaved] = useState<SavedData | null>(null)
@@ -29,9 +31,7 @@ export function useSavedData() {
    * Saves the change an action makes and resolves to the new data, or to null if
    * saving failed. Actions queue, so each builds on the one before.
    */
-  const act = useCallback((action: (saved: SavedData) => Change): Promise<SavedData | null> => {
-    // Cleared by the next tap, not the next success, which may be another set's.
-    setSaveFailed(false)
+  const record = useCallback((action: Action, onFail?: () => void): Promise<SavedData | null> => {
     const run = async () => {
       if (!latest.current) return null
       try {
@@ -41,7 +41,7 @@ export function useSavedData() {
         setSaved(latest.current)
         return latest.current
       } catch {
-        setSaveFailed(true)
+        onFail?.()
         return null
       }
     }
@@ -50,5 +50,15 @@ export function useSavedData() {
     return result
   }, [])
 
-  return { saved, openFailed, open, saveFailed, act }
+  /** Records what the user did, and shows if that failed. */
+  const act = useCallback(
+    (action: Action) => {
+      // Cleared by the next tap, not the next success, which may be another set's.
+      setSaveFailed(false)
+      return record(action, () => setSaveFailed(true))
+    },
+    [record],
+  )
+
+  return { saved, openFailed, open, saveFailed, act, record }
 }

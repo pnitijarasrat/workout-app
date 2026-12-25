@@ -6,6 +6,7 @@ import { planFor, samePlace, type SavedPlanChange } from './planChanges'
 import { sameAnswer, type SavedAnswer } from './prompts'
 import { restAfter, type SavedRest } from './rest'
 import { defaultSettings, type Settings } from './settings'
+import type { SavedTimeZone } from './timeZones'
 import type { WorkoutToShow } from './workout'
 
 /** The weight and reps proposed for a set before it is performed. */
@@ -52,6 +53,8 @@ export type SavedData = {
   /** Null when there is none. */
   rest: SavedRest | null
   settings: Settings
+  /** Every stay in a time zone, in order. */
+  timeZones: SavedTimeZone[]
 }
 
 export const noData: SavedData = {
@@ -63,6 +66,7 @@ export const noData: SavedData = {
   ticks: [],
   rest: null,
   settings: defaultSettings,
+  timeZones: [],
 }
 
 /** What one action saves. All of it is saved, or none. */
@@ -74,11 +78,13 @@ export type Change = {
   putPlanChange?: SavedPlanChange
   putAnswers?: SavedAnswer[]
   putReminder?: SavedReminder
+  deleteReminders?: SavedReminder[]
   putTick?: SavedTick
   deleteTick?: SavedTick
   /** Null ends the rest. */
   rest?: SavedRest | null
   settings?: Settings
+  timeZones?: SavedTimeZone[]
 }
 
 /** What identifies a set. */
@@ -89,7 +95,8 @@ const sameSet = (a: SetKey, b: SetKey) =>
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
   const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [], putReminder } = change
-  const { putTick, deleteTick, rest = saved.rest, settings = saved.settings } = change
+  const { deleteReminders = [], putTick, deleteTick } = change
+  const { rest = saved.rest, settings = saved.settings, timeZones = saved.timeZones } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
   )
@@ -101,7 +108,11 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
       !(putPlanChange && samePlace(other, putPlanChange) && other.changedAt === putPlanChange.changedAt),
   )
   const answers = saved.answers.filter((other) => !putAnswers.some((answer) => sameAnswer(answer, other)))
-  const reminders = saved.reminders.filter((other) => !(putReminder && sameReminderVersion(other, putReminder)))
+  const reminders = saved.reminders.filter(
+    (other) =>
+      !(putReminder && sameReminderVersion(other, putReminder)) &&
+      !deleteReminders.some((version) => sameReminderVersion(other, version)),
+  )
   const ticks = saved.ticks.filter(
     (tick) => !(putTick && sameTick(tick, putTick)) && !(deleteTick && sameTick(tick, deleteTick)),
   )
@@ -110,7 +121,17 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
   if (putPlanChange) planChanges.push(putPlanChange)
   if (putReminder) reminders.push(putReminder)
   if (putTick) ticks.push(putTick)
-  return { workouts, sets, planChanges, answers: [...answers, ...putAnswers], reminders, ticks, rest, settings }
+  return {
+    workouts,
+    sets,
+    planChanges,
+    answers: [...answers, ...putAnswers],
+    reminders,
+    ticks,
+    rest,
+    settings,
+    timeZones,
+  }
 }
 
 export function lastWorkout({ workouts }: Pick<SavedData, 'workouts'>): SavedWorkout | undefined {

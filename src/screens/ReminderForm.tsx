@@ -2,23 +2,33 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { allWeekdays, type ReminderDraft, reminderProblem } from '../rules'
 
 type ReminderFormProps = {
+  /** The name it is saved under, or null for a new one. */
+  savedName: string | null
   draft: ReminderDraft
   onChange: (draft: ReminderDraft) => void
   /** Nothing can be changed or saved again meanwhile. */
   saving: boolean
   onSave: () => void
   onCancel: () => void
+  onDelete: () => void
 }
 
-export function ReminderForm({ draft, onChange, saving, onSave, onCancel }: ReminderFormProps) {
+export function ReminderForm({ savedName, draft, onChange, saving, onSave, onCancel, onDelete }: ReminderFormProps) {
   const { name, weekdays, times } = draft
   const [problem, setProblem] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
   const form = useRef<HTMLFormElement>(null)
+
+  const confirmation = useRef<HTMLDivElement>(null)
 
   // It opens below the rows, which can be off screen.
   useEffect(() => {
     form.current?.scrollIntoView({ block: 'nearest' })
   }, [])
+
+  useEffect(() => {
+    if (confirming) confirmation.current?.scrollIntoView({ block: 'nearest' })
+  }, [confirming])
 
   function change(part: Partial<ReminderDraft>) {
     setProblem(null)
@@ -33,7 +43,7 @@ export function ReminderForm({ draft, onChange, saving, onSave, onCancel }: Remi
   }
 
   return (
-    <form ref={form} aria-label="Add reminder" onSubmit={submit}>
+    <form ref={form} aria-label={savedName === null ? 'Add reminder' : `Edit ${savedName}`} onSubmit={submit}>
       <fieldset className="reminder-form" disabled={saving}>
         <label>
           Name
@@ -63,13 +73,13 @@ export function ReminderForm({ draft, onChange, saving, onSave, onCancel }: Remi
           ))}
         </div>
         <div role="group" aria-label="Times">
-          {times.map((time, index) => (
+          {times.map(({ id, time }, index) => (
             <div key={index} className="time">
               <input
                 type="time"
                 aria-label={`Time ${index + 1}`}
                 value={time}
-                onChange={(event) => change({ times: times.with(index, event.target.value) })}
+                onChange={(event) => change({ times: times.with(index, { id, time: event.target.value }) })}
               />
               {times.length > 1 && (
                 <button
@@ -83,7 +93,7 @@ export function ReminderForm({ draft, onChange, saving, onSave, onCancel }: Remi
               )}
             </div>
           ))}
-          <button type="button" className="setting-button" onClick={() => change({ times: [...times, ''] })}>
+          <button type="button" className="setting-button" onClick={() => change({ times: [...times, { id: null, time: '' }] })}>
             Add time
           </button>
         </div>
@@ -95,7 +105,25 @@ export function ReminderForm({ draft, onChange, saving, onSave, onCancel }: Remi
           <button type="button" className="setting-button" onClick={onCancel}>
             Cancel
           </button>
+          {savedName !== null && !confirming && (
+            <button type="button" className="setting-button" onClick={() => setConfirming(true)}>
+              Delete reminder
+            </button>
+          )}
         </div>
+        {confirming && (
+          <div ref={confirmation} role="group" aria-label="Confirm deleting">
+            <p>Delete {savedName} from today on? Past days keep it.</p>
+            <div className="form-buttons">
+              <button type="button" className="setting-button" onClick={onDelete}>
+                Delete
+              </button>
+              <button type="button" className="setting-button" onClick={() => setConfirming(false)}>
+                Keep
+              </button>
+            </div>
+          </div>
+        )}
       </fieldset>
     </form>
   )

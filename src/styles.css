@@ -395,17 +395,18 @@ h2 {
   font-size: 15px;
 }
 
-.swaps {
+.choices {
   padding-bottom: 10px;
 }
 
-.swaps button {
+.choices button {
   width: 100%;
   min-height: 48px;
   padding: 0 20px;
+  overflow-wrap: anywhere;
 }
 
-.swaps small {
+.choices small {
   color: var(--ink-muted);
   font-size: 15px;
 }
