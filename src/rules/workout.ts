@@ -66,6 +66,7 @@ export function workoutToShow(
   const current = isToday && last.id !== leftId ? last : undefined
   const key = current?.key ?? (last ? other(last.key) : 'A')
   const logged = saved.sets.filter(({ workoutId }) => workoutId === current?.id)
+  const day = current?.day ?? dayOf(now, timeZone)
   // Leaving out the current workout keeps its targets fixed while it is logged.
   const before = { ...saved, workouts: saved.workouts.filter(({ id }) => id !== current?.id) }
 
@@ -80,7 +81,7 @@ export function workoutToShow(
     next: other(key),
     supersets: plan[key].map((superset) =>
       superset.map((planned) =>
-        showExercise(planned, targetsFor(before, planned), logged, drafts[planned.exerciseId] ?? {}),
+        showExercise(planned, targetsFor(before, planned, day), logged, drafts[planned.exerciseId] ?? {}),
       ),
     ),
   }

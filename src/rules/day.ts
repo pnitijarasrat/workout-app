@@ -21,3 +21,7 @@ export function dayOf(moment: Date, timeZone: string): Day {
   const date = read('hour') < dayStartsAtHour ? read('day') - 1 : read('day')
   return new Date(Date.UTC(read('year'), read('month') - 1, date)).toISOString().slice(0, 10)
 }
+
+export function daysBetween(from: Day, to: Day): number {
+  return (Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000)
+}
