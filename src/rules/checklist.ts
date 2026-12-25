@@ -11,6 +11,8 @@ export type SavedReminder = {
   times: ReminderTime[]
 }
 
+const isDeleted = ({ times }: SavedReminder) => times.length === 0
+
 /** The id stays when the time is moved, so that ticks stay too. It is unique within the reminder. */
 type ReminderTime = { id: number; time: ClockTime }
 
@@ -96,10 +98,15 @@ export function checklistToShow(saved: SavedData, now: Date, timeZone: string): 
   }
 }
 
-/** Every reminder not deleted, filled in as it is now, whichever days it is due. */
-export function editableReminders({ reminders }: SavedData): EditableReminder[] {
-  return lastVersions(reminders)
-    .filter(({ times }) => times.length > 0)
+/**
+ * Every reminder not deleted, filled in as it is today, whichever days it is due.
+ * After travel back to an earlier date, one added on a later date is there too.
+ */
+export function editableReminders(saved: SavedData, now: Date, timeZone: string): EditableReminder[] {
+  const today = remindersOn(saved, dayOf(now, timeZone))
+  return lastVersions(saved.reminders)
+    .map((last) => today.find(({ id }) => id === last.id) ?? last)
+    .filter((reminder) => !isDeleted(reminder))
     .map(({ id, name, weekdays, times }) => ({ id, draft: { name, weekdays, times } }))
 }
 
@@ -112,20 +119,23 @@ export function reminderProblem({ name, weekdays, times }: ReminderDraft): strin
   return null
 }
 
-/** Adds a reminder, from today on. */
-export function addReminder(draft: ReminderDraft, now: Date, timeZone: string): Change {
+/** A reminder's version from today on. New times get ids after the last one used. */
+function versionFrom(id: string, draft: ReminderDraft, lastTimeId: number, now: Date, timeZone: string): SavedReminder {
   const problem = reminderProblem(draft)
   if (problem) throw new Error(problem)
   const { name, weekdays, times } = draft
   return {
-    putReminder: {
-      id: now.toISOString(),
-      fromDay: dayOf(now, timeZone),
-      name: name.trim(),
-      weekdays,
-      times: times.map(({ time }, index) => ({ id: index + 1, time })),
-    },
+    id,
+    fromDay: dayOf(now, timeZone),
+    name: name.trim(),
+    weekdays,
+    times: times.map(({ id: timeId, time }) => ({ id: timeId ?? ++lastTimeId, time })),
   }
+}
+
+/** Adds a reminder, from today on. */
+export function addReminder(draft: ReminderDraft, now: Date, timeZone: string): Change {
+  return { putReminder: versionFrom(now.toISOString(), draft, 0, now, timeZone) }
 }
 
 /** Changes a reminder from today on. Times that keep their id keep today's ticks. */
@@ -136,22 +146,12 @@ export function editReminder(
   now: Date,
   timeZone: string,
 ): Change {
-  const problem = reminderProblem(draft)
-  if (problem) throw new Error(problem)
-  const { name, weekdays, times } = draft
   // A removed time can have left a tick today, which a new time must not take over.
   const usedIds = [
     ...saved.reminders.filter((version) => version.id === id).flatMap((version) => version.times.map((time) => time.id)),
     ...saved.ticks.filter(({ reminderId }) => reminderId === id).map(({ timeId }) => timeId),
   ]
-  let lastId = Math.max(...usedIds)
-  return replaceFrom(saved, {
-    id,
-    fromDay: dayOf(now, timeZone),
-    name: name.trim(),
-    weekdays,
-    times: times.map(({ id: timeId, time }) => ({ id: timeId ?? ++lastId, time })),
-  })
+  return replaceFrom(saved, versionFrom(id, draft, Math.max(...usedIds), now, timeZone))
 }
 
 /** Deletes a reminder from today on. */

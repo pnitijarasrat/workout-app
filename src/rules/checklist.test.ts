@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import {
   addReminder,
   allWeekdays,
@@ -179,7 +179,7 @@ const saturday = at('2026-01-03T18:00:00')
 
 /** Changes the only reminder, starting from how the form shows it. */
 function edit(saved: SavedData, change: (draft: ReminderDraft) => Partial<ReminderDraft>, now = saturday) {
-  const { id, draft } = editableReminders(saved)[0]!
+  const { id, draft } = editableReminders(saved, now, zone)[0]!
   return applyChange(saved, editReminder(saved, id, { ...draft, ...change(draft) }, now, zone))
 }
 
@@ -249,11 +249,11 @@ test('rows at the same time stay in the order they were added when one is edited
 
 test('a deleted reminder is gone from today on, and past days keep it with its ticks', () => {
   let saved = tap(tap(add(noData, {}), '08:00'), '08:00', saturday)
-  saved = applyChange(saved, deleteReminder(saved, editableReminders(saved)[0]!.id, saturday, zone))
+  saved = applyChange(saved, deleteReminder(saved, editableReminders(saved, saturday, zone)[0]!.id, saturday, zone))
 
   expect(rowsOf(saved, saturday)).toEqual([])
   expect(rowsOf(saved, at('2026-01-05T12:00:00'))).toEqual([])
-  expect(editableReminders(saved)).toEqual([])
+  expect(editableReminders(saved, saturday, zone)).toEqual([])
   expect(groups(saved)).toEqual([['Morning', ['08:00 Creatine']]])
   expect(ticks(saved)).toEqual([['08:00', true]])
 })
@@ -263,7 +263,7 @@ test('every reminder can be edited, whether or not it is on today, in the order 
   saved = add(saved, { name: 'Eggs' }, at('2026-01-02T18:00:01'))
   saved = edit(saved, () => ({ name: 'Whey shake' }))
 
-  expect(editableReminders(saved).map(({ draft }) => [draft.name, draft.weekdays.length, draft.times.map(({ time }) => time)]))
+  expect(editableReminders(saved, saturday, zone).map(({ draft }) => [draft.name, draft.weekdays.length, draft.times.map(({ time }) => time)]))
     .toEqual([['Whey shake', 1, ['19:00', '08:00']], ['Eggs', 7, ['08:00']]])
 })
 
@@ -315,7 +315,7 @@ test('an edit or deletion made after returning to a date also replaces the versi
   const auckland = new Date('2026-01-03T09:00:00+13:00')
   const losAngeles = new Date('2026-01-02T13:00:00-08:00')
   let saved = add(noData, {}, at('2026-01-01T12:00:00'))
-  const { id, draft } = editableReminders(saved)[0]!
+  const { id, draft } = editableReminders(saved, saturday, zone)[0]!
   saved = applyChange(saved, editReminder(saved, id, { ...draft, name: 'Whey' }, auckland, 'Pacific/Auckland'))
   const names = (after: SavedData, moment: string) =>
     checklistToShow(after, new Date(moment), 'America/Los_Angeles').groups.flatMap(({ rows }) => rows.map(({ name }) => name))
@@ -349,4 +349,44 @@ test('reminder times follow the clock through daylight-saving changes', () => {
   expect(due('2026-11-01T01:30:00-05:00')).toEqual(['2026-10-31', ['08:00', '01:30']])
   expect(due('2026-11-01T02:59:00-05:00')).toEqual(['2026-10-31', ['08:00', '01:30']])
   expect(due('2026-11-01T08:00:00-05:00')).toEqual(['2026-11-01', ['08:00']])
+})
+
+describe('after returning to a date, a reminder changed on the later date', () => {
+  const auckland = 'Pacific/Auckland'
+  const later = new Date('2026-01-03T09:00:00+13:00')
+  const losAngeles = 'America/Los_Angeles'
+  const returned = new Date('2026-01-02T13:00:00-08:00')
+  const ticked = tapInPlace(
+    add(noData, { times: ['08:00', '19:00'] }, at('2026-01-01T12:00:00')),
+    '19:00',
+    '2026-01-02T20:00:00+13:00',
+    auckland,
+  )
+  const { id, draft } = editableReminders(ticked, later, auckland)[0]!
+
+  test('is edited as it is on the returned date, so a rename keeps every row and tick', () => {
+    let saved = applyChange(ticked, editReminder(ticked, id, { ...draft, ...without('19:00')(draft) }, later, auckland))
+    const shown = editableReminders(saved, returned, losAngeles)[0]!
+    saved = applyChange(saved, editReminder(saved, id, { ...shown.draft, name: 'Whey' }, returned, losAngeles))
+
+    expect(inPlace(saved, '2026-01-02T13:00:00-08:00', losAngeles)).toEqual([
+      '2026-01-02',
+      [['08:00', true, false], ['19:00', false, true]],
+    ])
+  })
+
+  test('can be deleted again if it was deleted there', () => {
+    let saved = applyChange(ticked, deleteReminder(ticked, id, later, auckland))
+    expect(editableReminders(saved, returned, losAngeles).map((reminder) => reminder.id)).toEqual([id])
+
+    saved = applyChange(saved, deleteReminder(saved, id, returned, losAngeles))
+    expect(editableReminders(saved, returned, losAngeles)).toEqual([])
+    expect(inPlace(saved, '2026-01-02T13:00:00-08:00', losAngeles)).toEqual(['2026-01-02', []])
+  })
+
+  test('can be edited before the date it was added', () => {
+    const saved = add(noData, {}, later)
+
+    expect(editableReminders(saved, new Date('2026-01-01T13:00:00-08:00'), losAngeles)).toHaveLength(1)
+  })
 })

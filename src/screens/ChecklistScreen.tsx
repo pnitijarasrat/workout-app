@@ -37,6 +37,7 @@ export function ChecklistScreen({
   onSave,
   onDelete,
 }: ChecklistScreenProps) {
+  const edited = reminders.find(({ id }) => id === open?.id) ?? null
   const [choosing, setChoosing] = useState(false)
   const { groups, rowCount, tickedCount } = checklist
   return (
@@ -55,13 +56,12 @@ export function ChecklistScreen({
       ))}
       {open ? (
         <ReminderForm
-          savedName={reminders.find(({ id }) => id === open.id)?.draft.name ?? null}
+          existing={edited && { name: edited.draft.name, onDelete: () => onDelete(edited.id) }}
           draft={open.draft}
           onChange={(draft) => onOpen({ ...open, draft })}
           saving={saving}
           onSave={() => onSave(open)}
           onCancel={() => onOpen(null)}
-          onDelete={() => open.id !== null && onDelete(open.id)}
         />
       ) : choosing ? (
         <ReminderChoice

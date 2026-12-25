@@ -2,18 +2,17 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { allWeekdays, type ReminderDraft, reminderProblem } from '../rules'
 
 type ReminderFormProps = {
-  /** The name it is saved under, or null for a new one. */
-  savedName: string | null
+  /** What is being edited, or null for a new reminder. */
+  existing: { name: string; onDelete: () => void } | null
   draft: ReminderDraft
   onChange: (draft: ReminderDraft) => void
   /** Nothing can be changed or saved again meanwhile. */
   saving: boolean
   onSave: () => void
   onCancel: () => void
-  onDelete: () => void
 }
 
-export function ReminderForm({ savedName, draft, onChange, saving, onSave, onCancel, onDelete }: ReminderFormProps) {
+export function ReminderForm({ existing, draft, onChange, saving, onSave, onCancel }: ReminderFormProps) {
   const { name, weekdays, times } = draft
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -43,7 +42,7 @@ export function ReminderForm({ savedName, draft, onChange, saving, onSave, onCan
   }
 
   return (
-    <form ref={form} aria-label={savedName === null ? 'Add reminder' : `Edit ${savedName}`} onSubmit={submit}>
+    <form ref={form} aria-label={existing ? `Edit ${existing.name}` : 'Add reminder'} onSubmit={submit}>
       <fieldset className="reminder-form" disabled={saving}>
         <label>
           Name
@@ -105,17 +104,17 @@ export function ReminderForm({ savedName, draft, onChange, saving, onSave, onCan
           <button type="button" className="setting-button" onClick={onCancel}>
             Cancel
           </button>
-          {savedName !== null && !confirming && (
+          {existing && !confirming && (
             <button type="button" className="setting-button" onClick={() => setConfirming(true)}>
               Delete reminder
             </button>
           )}
         </div>
-        {confirming && (
+        {existing && confirming && (
           <div ref={confirmation} role="group" aria-label="Confirm deleting">
-            <p>Delete {savedName} from today on? Past days keep it.</p>
+            <p>Delete {existing.name} from today on? Past days keep it.</p>
             <div className="form-buttons">
-              <button type="button" className="setting-button" onClick={onDelete}>
+              <button type="button" className="setting-button" onClick={existing.onDelete}>
                 Delete
               </button>
               <button type="button" className="setting-button" onClick={() => setConfirming(false)}>

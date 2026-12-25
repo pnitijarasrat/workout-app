@@ -85,6 +85,7 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
   useTimeZoneRecord(checklist.day, localTimeZone(), () => {
     const time = new Date()
     const timeZone = localTimeZone()
+    // Not shown if it fails, as it is nothing the user did. The next return tries again.
     void record((data) => seeTimeZone(data, time, timeZone))
   })
   const rest = restToShow(saved, workout, now)
@@ -185,7 +186,7 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
           <ChecklistScreen
             checklist={checklist}
             onToggle={toggleReminder}
-            reminders={editableReminders(saved)}
+            reminders={editableReminders(saved, now, localTimeZone())}
             open={openReminder}
             onOpen={setOpenReminder}
             saving={savingReminder}
