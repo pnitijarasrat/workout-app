@@ -27,3 +27,5 @@ export const description = 'Full body, about 45 min'
 
 export const warmUp =
   'one or two easy sets before the squat, and one before the first press, row and deadlift.'
+
+export const effortCue = 'Stop when you could do only one or two more good reps.'

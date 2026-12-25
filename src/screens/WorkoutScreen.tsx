@@ -12,7 +12,8 @@ export function WorkoutScreen({ workout, openId, onOpen }: WorkoutScreenProps) {
       <header>
         <h1>{workout.name}</h1>
         <p>{workout.description}</p>
-        <p className="warm-up">Warm-up: {workout.warmUp}</p>
+        <p className="note">Warm-up: {workout.warmUp}</p>
+        <p className="note">{workout.effortCue}</p>
       </header>
       {workout.supersets.map((superset, index) => (
         <section key={index} aria-labelledby={`superset-${index}`}>

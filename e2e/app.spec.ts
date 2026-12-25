@@ -7,6 +7,7 @@ test('opening the app shows Workout A, and an exercise expands to its cue and se
 
   await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
   await expect(page.getByText(/^Warm-up:/)).toBeVisible()
+  await expect(page.getByText('Stop when you could do only one or two more good reps.')).toBeVisible()
   await expect(page.getByRole('region', { name: /^Superset/ })).toHaveCount(3)
 
   const squat = page.getByRole('button', { name: /Goblet squat/ })
