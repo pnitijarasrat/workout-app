@@ -111,6 +111,19 @@ h2 {
   font-size: 15px;
 }
 
+.prompt {
+  margin: 8px 20px 12px;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+  font-size: 15px;
+}
+
+.prompt-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -12px;
+}
+
 .cue {
   padding: 0 20px 8px;
   color: var(--ink-muted);

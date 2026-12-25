@@ -1,6 +1,7 @@
 import { type Exercise, type ExerciseId, getExercise, swapAlternatives } from './exercises'
 import type { Change, SavedData } from './log'
 import { type Place, type PlannedExercise, plan, type RepRange, type WorkoutKey } from './plan'
+import { answerPrompt } from './prompts'
 import type { ExerciseToShow } from './workout'
 
 /** What a place in the plan holds from a moment on, until the place is changed again. */
@@ -73,13 +74,17 @@ export function heldBefore(saved: SavedData, { place, exerciseId }: PlannedExerc
   return held.slice(0, held.lastIndexOf(exerciseId)).reverse()
 }
 
-/** Puts another of the place's exercises there. It takes over the sets, and the rep range unless it has its own. */
+/**
+ * Puts another of the place's exercises there. It takes over the sets, and the rep
+ * range unless it has its own. This also answers a question the exercise shows.
+ */
 export function swapExercise(
   saved: SavedData,
-  { place }: ExerciseToShow,
+  item: ExerciseToShow,
   exerciseId: ExerciseId,
   now: Date,
 ): Change {
+  const { place } = item
   const planned = latestIn(saved, place)
   if (planned.exerciseId === exerciseId) return {}
 
@@ -88,7 +93,8 @@ export function swapExercise(
     changesTo(saved, place).findLast((change) => usesPlaceRange(change.exerciseId))?.repRange ??
     originalIn(place).repRange
   const repRange = usesPlaceRange(exerciseId) ? placeRange : ownRepRange[exerciseId]!
-  return changePlace(saved, place, { exerciseId, setCount: planned.setCount, repRange }, now)
+  const change = changePlace(saved, place, { exerciseId, setCount: planned.setCount, repRange }, now)
+  return { ...change, ...answerPrompt({ exercise: item.exercise, prompt: item.swapAnswers }, 'swap') }
 }
 
 const mostSets = 5

@@ -353,3 +353,109 @@ test('data saved before the plan could change still opens', async ({ page }) => 
   await expect(page.getByRole('list', { name: 'Goblet squat sets' }).getByRole('listitem')).toHaveCount(3)
   await expect(setBox(page, 'Goblet squat', 1)).toBeChecked()
 })
+
+/** Saves workouts, two days apart, that each did these exercises for the same reps on 3 sets. The last was B, two days before now. */
+async function saveHistory(page: Page, exercises: { id: string; weightKg: number | null; reps: number[] }[]) {
+  // Early evening, so each workout's local date is also its day.
+  await page.clock.install({ time: new Date('2026-01-30T18:00:00') })
+  await page.goto('./')
+  await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+  await page.evaluate(
+    (exercises) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('workout-app')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction(['workouts', 'sets'], 'readwrite')
+          const times = exercises[0]!.reps.length
+          for (let index = 0; index < times * 2; index++) {
+            const startedAt = Date.now() - (times * 2 - index) * 2 * 24 * 60 * 60 * 1000
+            const id = `workout-${index}`
+            const date = new Date(startedAt)
+            const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+              .map((part) => String(part).padStart(2, '0'))
+              .join('-')
+            const isA = index % 2 === 0
+            tx.objectStore('workouts').put({ id, key: isA ? 'A' : 'B', day, startedAt, endedAt: startedAt })
+            for (const { id: exerciseId, weightKg, reps } of isA ? exercises : []) {
+              for (const number of [1, 2, 3]) {
+                tx.objectStore('sets').put({
+                  workoutId: id,
+                  exerciseId,
+                  number,
+                  weightKg,
+                  reps: reps[index / 2],
+                  target: { weightKg, reps: null, repRange: { min: 10, max: 20 } },
+                  setCount: 3,
+                })
+              }
+            }
+          }
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onabort = () => reject(tx.error)
+        }
+      }),
+    exercises,
+  )
+  await page.reload()
+}
+
+const stalledReps = [14, 12, 12, 12]
+
+test('a stalled exercise offers choices, and going lighter lasts after reopening', async ({ page }) => {
+  await saveHistory(page, [{ id: 'goblet-squat', weightKg: 10, reps: stalledReps }])
+  const squat = page.getByRole('button', { name: /Goblet squat.*kg/ })
+  await squat.click()
+  const choices = page.getByRole('group', { name: 'Choices for Goblet squat' })
+  await expect(choices).toContainText('No change in 3 workouts. Eating and sleeping enough?')
+
+  await choices.getByRole('button', { name: 'Swap' }).click()
+  const swaps = page.getByRole('group', { name: 'Swap Goblet squat' })
+  await expect(swaps.getByRole('button', { name: 'Reverse lunge' })).toBeVisible()
+  await swaps.getByRole('button', { name: 'Cancel' }).click()
+
+  // A weight set by hand first does not get in the way.
+  await setRow(page, 'Goblet squat', 1).getByRole('button', { name: 'More weight' }).click()
+  await choices.getByRole('button', { name: 'Go to 8 kg' }).click()
+  await expect(choices).toBeHidden()
+  await expect(squat).toContainText('3 × 15, 8 kg')
+
+  await page.reload()
+  await expect(squat).toContainText('3 × 15, 8 kg')
+  await squat.click()
+  await expect(page.getByText('You chose to go 2 kg lighter, with the same reps.')).toBeVisible()
+  await expect(choices).toBeHidden()
+})
+
+test('three stalled exercises share one note, which "Keep going" clears', async ({ page }) => {
+  await saveHistory(page, [
+    { id: 'goblet-squat', weightKg: 10, reps: stalledReps },
+    { id: 'floor-press', weightKg: 8, reps: stalledReps },
+    { id: 'curl', weightKg: 4, reps: stalledReps },
+  ])
+  const note = page.getByRole('group', { name: 'Several exercises have stopped progressing' })
+  await expect(note).toContainText('No change in 3 workouts: Goblet squat, Floor press, Curl.')
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await expect(page.getByRole('group', { name: 'Choices for Goblet squat' })).toHaveCount(0)
+
+  await note.getByRole('button', { name: 'Keep going' }).click()
+  await expect(note).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+  await expect(note).toBeHidden()
+})
+
+test('an exercise at maximum weight and reps suggests a harder swap', async ({ page }) => {
+  await saveHistory(page, [{ id: 'goblet-squat', weightKg: 24, reps: [30] }])
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  const choices = page.getByRole('group', { name: 'Choices for Goblet squat' })
+  await expect(choices).toContainText('A harder swap: Two-dumbbell squat.')
+  await choices.getByRole('button', { name: 'Swap' }).click()
+
+  await expect(page.getByRole('list', { name: 'Two-dumbbell squat sets' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Goblet squat/ })).toHaveCount(0)
+})

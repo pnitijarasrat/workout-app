@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   addRest,
+  type Answer,
+  answerPrompt,
   type Change,
   changeReps,
   changeRestLength,
@@ -12,6 +14,7 @@ import {
   type ExerciseId,
   type ExerciseToShow,
   finishWorkout,
+  keepAllGoing,
   keepLogged,
   logSet,
   nextExercise,
@@ -109,6 +112,12 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
     return after !== null
   }
 
+  async function answer(item: ExerciseToShow, choice: Answer) {
+    const after = await act(() => answerPrompt(item, choice))
+    // Numbers set by hand before the choice would hide the lighter weight.
+    if (after && choice === 'lighter') setDrafts((current) => ({ ...current, [item.exercise.id]: {} }))
+  }
+
   function goTo(id: ExerciseId) {
     setTab('Workout')
     setOpenId(id)
@@ -129,6 +138,8 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
             onToggleSet={toggleSet}
             onSwap={(item, id) => changePlan(item, (data) => swapExercise(data, item, id, new Date()))}
             onEdit={(item, edit: Edit) => changePlan(item, (data) => editExercise(data, item, edit, new Date()))}
+            onAnswer={answer}
+            onKeepAllGoing={() => act(() => keepAllGoing(workout))}
             onFinish={() => act((data) => finishWorkout(data, workout, new Date()))}
             onNext={() => setLeftId(workout.id)}
           />

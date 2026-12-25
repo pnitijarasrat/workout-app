@@ -10,7 +10,8 @@ import {
   type WorkoutKey,
   warmUp,
 } from './plan'
-import { type Edit, exercisesFor, latestIn, planFor, sameEdit } from './planChanges'
+import { type Edit, exercisesFor, latestIn, latestPlan, planFor, sameEdit } from './planChanges'
+import type { Prompt } from './prompts'
 import { type ExerciseTargets, targetsFor } from './progression'
 
 export type SetToShow = {
@@ -29,6 +30,10 @@ export type ExerciseToShow = {
   sets: SetToShow[]
   /** Why the targets are what they are. */
   reason: string
+  /** A choice to offer, until a set is logged. Null if there is none. */
+  prompt: Prompt | null
+  /** The question a swap answers: the prompt, or a stall in the combined note. */
+  swapAnswers: Prompt | null
   /** What it can be swapped for, including the way back to the original. */
   swaps: Exercise[]
   /** The sets and rep range as last changed, to edit from. */
@@ -49,7 +54,14 @@ export type WorkoutToShow = {
   /** The workout after this one. */
   next: WorkoutKey
   supersets: ExerciseToShow[][]
+  /**
+   * The stalls that share one combined note, from both workouts. Empty when there
+   * are too few, and each exercise then has its own.
+   */
+  stalledTogether: Pick<ExerciseToShow, 'exercise' | 'prompt'>[]
 }
+
+const combinedStalls = 3
 
 /** The user's changes to sets not yet ticked, by exercise and set number. */
 export type Drafts = Partial<Record<ExerciseId, Record<number, Draft>>>
@@ -78,6 +90,20 @@ export function workoutToShow(
   // Leaving out the current workout keeps its targets fixed while it is logged.
   const before = { ...saved, workouts: saved.workouts.filter(({ id }) => id !== current?.id) }
 
+  const supersets = planFor(saved, key, current?.id ?? null).map((superset) =>
+    superset.map((planned) => ({ planned, targets: targetsFor(before, planned, day) })),
+  )
+  const inOther = latestPlan(saved, other(key)).flat()
+  const stalls = [
+    ...supersets.flat(),
+    ...inOther.map((planned) => ({ planned, targets: targetsFor(before, planned, day) })),
+  ]
+    .filter(({ targets }) => targets.prompt?.kind === 'stall')
+    .map(({ planned, targets }) => ({ exercise: getExercise(planned.exerciseId), prompt: targets.prompt }))
+    // An exercise in both workouts has one history, so one stall.
+    .filter(({ exercise }, index, all) => all.findIndex((stall) => stall.exercise.id === exercise.id) === index)
+  const areCombined = stalls.length >= combinedStalls
+
   return {
     id: current?.id ?? null,
     key,
@@ -87,12 +113,14 @@ export function workoutToShow(
     effortCue,
     status: !current ? 'not started' : current.endedAt === null ? 'in progress' : 'ended',
     next: other(key),
-    supersets: planFor(saved, key, current?.id ?? null).map((superset) =>
-      superset.map((planned) => ({
-        ...showExercise(planned, targetsFor(before, planned, day), logged, drafts[planned.exerciseId] ?? {}),
-        ...showChanges(planned, latestIn(saved, planned.place)),
-      })),
+    supersets: supersets.map((superset) =>
+      superset.map(({ planned, targets }) => {
+        const shown = showExercise(planned, targets, logged, drafts[planned.exerciseId] ?? {})
+        const prompt = areCombined && shown.prompt?.kind === 'stall' ? null : shown.prompt
+        return { ...shown, prompt, swapAnswers: shown.prompt, ...showChanges(planned, latestIn(saved, planned.place)) }
+      }),
     ),
+    stalledTogether: areCombined ? stalls : [],
   }
 }
 
@@ -101,7 +129,7 @@ function showExercise(
   targets: ExerciseTargets,
   logged: SavedSet[],
   drafts: Record<number, Draft>,
-): Pick<ExerciseToShow, 'exercise' | 'sets' | 'reason'> {
+): Pick<ExerciseToShow, 'exercise' | 'sets' | 'reason' | 'prompt'> {
   const sets: SetToShow[] = []
   let carriedKg = targets.weightKg
   for (let number = 1; number <= setCount; number++) {
@@ -116,7 +144,9 @@ function showExercise(
     // A changed weight carries to the sets after it, whether changed here or carried here before.
     if (weightKg !== target.weightKg || weightKg !== targets.weightKg) carriedKg = weightKg
   }
-  return { exercise: getExercise(exerciseId), sets, reason: targets.reason }
+  // Once a set is logged the targets stay fixed, so the question waits for next time.
+  const prompt = sets.some((set) => set.logged) ? null : targets.prompt
+  return { exercise: getExercise(exerciseId), sets, reason: targets.reason, prompt }
 }
 
 function showChanges(
