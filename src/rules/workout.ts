@@ -10,7 +10,7 @@ import {
   type WorkoutKey,
   warmUp,
 } from './plan'
-import { type Progress, progressOf } from './progression'
+import { type ExerciseTargets, targetsFor } from './progression'
 
 export type SetToShow = {
   /** 1 for the exercise's first set. */
@@ -80,7 +80,7 @@ export function workoutToShow(
     next: other(key),
     supersets: plan[key].map((superset) =>
       superset.map((planned) =>
-        showExercise(planned, progressOf(before, planned), logged, drafts[planned.exerciseId] ?? {}),
+        showExercise(planned, targetsFor(before, planned), logged, drafts[planned.exerciseId] ?? {}),
       ),
     ),
   }
@@ -88,25 +88,25 @@ export function workoutToShow(
 
 function showExercise(
   { exerciseId, setCount, repRange }: PlannedExercise,
-  progress: Progress,
+  targets: ExerciseTargets,
   logged: SavedSet[],
   drafts: Record<number, Draft>,
 ): ExerciseToShow {
   const sets: SetToShow[] = []
-  let carriedKg = progress.weightKg
+  let carriedKg = targets.weightKg
   for (let number = 1; number <= setCount; number++) {
     const done = logged.find((set) => set.exerciseId === exerciseId && set.number === number)
     const target = done?.target ?? {
       weightKg: carriedKg,
-      reps: progress.reps[number - 1] ?? null,
+      reps: targets.reps[number - 1] ?? null,
       repRange,
     }
     const { weightKg = target.weightKg, reps = target.reps ?? repRange.min } = done ?? drafts[number] ?? {}
     sets.push({ number, logged: done !== undefined, weightKg, reps, target })
     // A changed weight carries to the sets after it, whether changed here or carried here before.
-    if (weightKg !== target.weightKg || weightKg !== progress.weightKg) carriedKg = weightKg
+    if (weightKg !== target.weightKg || weightKg !== targets.weightKg) carriedKg = weightKg
   }
-  return { exercise: getExercise(exerciseId), sets, reason: progress.reason }
+  return { exercise: getExercise(exerciseId), sets, reason: targets.reason }
 }
 
 /** Moves a set's weight one step, and takes the later sets to the same weight. */

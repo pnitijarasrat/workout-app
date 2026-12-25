@@ -227,7 +227,7 @@ test('a weight changed mid-exercise: the weight of most sets wins, and other set
   expect(next(train(saved, 'goblet-squat', [14, 12, [8, 20]]), 'goblet-squat')).toMatchObject({
     weightKg: [10, 10, 10],
     reps: [15, 14, 12],
-    reason: 'One more rep on some sets. The rest keep their target.',
+    reason: 'Targets build from your 10 kg sets last time.',
   })
 })
 

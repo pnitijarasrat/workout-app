@@ -4,7 +4,7 @@ import type { SavedData, SavedSet } from './log'
 import type { PlannedExercise, RepRange } from './plan'
 
 /** An exercise's targets for one workout, worked out from the workouts before it. */
-export type Progress = {
+export type ExerciseTargets = {
   /** Shared by all sets. Null for a bodyweight exercise. */
   weightKg: number | null
   /** One per set. Null shows the rep range, until the set has been done once. */
@@ -14,10 +14,10 @@ export type Progress = {
 }
 
 /** The targets after every workout in `saved`. An exercise's history is the same in A and B. */
-export function progressOf(saved: SavedData, planned: PlannedExercise): Progress {
+export function targetsFor(saved: SavedData, planned: PlannedExercise): ExerciseTargets {
   const { exerciseId, setCount, repRange } = planned
   const exercise = getExercise(exerciseId)
-  const first: Progress = {
+  const first: ExerciseTargets = {
     weightKg: exercise.startKg,
     reps: Array.from({ length: setCount }, () => null),
     reason: `First time: aim for ${repRange.min}-${repRange.max} reps on every set.`,
@@ -26,7 +26,7 @@ export function progressOf(saved: SavedData, planned: PlannedExercise): Progress
     .toSorted((a, b) => a.startedAt - b.startedAt)
     .map(({ id }) => saved.sets.filter((set) => set.workoutId === id && set.exerciseId === exerciseId))
     .filter((done) => done.length > 0)
-    .reduce((before, done) => progressAfter(before, done, exercise, planned), first)
+    .reduce((before, done) => targetsAfter(before, done, exercise, planned), first)
 }
 
 /** Upper-body dumbbell lifts this light go up by a large share of their weight, so they need extra reps first. */
@@ -40,17 +40,17 @@ function repsNeeded({ body }: Exercise, weightKg: number | null, { max }: RepRan
 
 /** The weight used for most sets, or the later one if tied. */
 function weightUsed(done: SavedSet[]): number | null {
-  const lastFirst = done.toSorted((a, b) => b.number - a.number).map(({ weightKg }) => weightKg)
-  const count = (weightKg: number | null) => lastFirst.filter((other) => other === weightKg).length
-  return lastFirst.reduce((most, weightKg) => (count(weightKg) > count(most) ? weightKg : most))
+  const fromLastSet = done.toSorted((a, b) => b.number - a.number).map(({ weightKg }) => weightKg)
+  const count = (weightKg: number | null) => fromLastSet.filter((other) => other === weightKg).length
+  return fromLastSet.reduce((most, weightKg) => (count(weightKg) > count(most) ? weightKg : most))
 }
 
-function progressAfter(
-  before: Progress,
+function targetsAfter(
+  before: ExerciseTargets,
   done: SavedSet[],
   exercise: Exercise,
   { setCount, repRange }: PlannedExercise,
-): Progress {
+): ExerciseTargets {
   // What was logged wins: another weight becomes the exercise's weight.
   const weightKg = weightUsed(done)
   const changed = weightKg !== before.weightKg
@@ -85,13 +85,15 @@ function progressAfter(
   })
   const reason = changed
     ? `You changed to ${weightKg} kg last time, so targets build from there.`
-    : explain(raised, reps, heavierKg !== weightKg, needed, repRange)
+    : atWeight.length < done.length
+      ? `Targets build from your ${weightKg} kg sets last time.`
+      : reasonFor(raised, reps, heavierKg !== weightKg, needed, repRange)
   return { weightKg, reps, reason }
 }
 
-function explain(
+function reasonFor(
   raised: number,
-  reps: Progress['reps'],
+  reps: ExerciseTargets['reps'],
   canGoHeavier: boolean,
   needed: number,
   { max }: RepRange,
