@@ -19,39 +19,39 @@ ul,ol{list-style:none;padding:0}
 #switch button{min-width:48px;height:44px;text-align:center;font-size:20px}
 #switch button.r{font-size:14px}
 
-/* A: Ledger. White page, black ink, one blue. Everything inline in one list. */
-.A{background:#fff;color:#111;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:17px;line-height:1.3}
+/* A: Ledger. CHOSEN. Off-white page, charcoal ink, one muted sage. Everything inline in one list. */
+.A{background:#f5f7f6;color:#2b312f;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:17px;line-height:1.3}
 .A header{padding:28px 20px 20px}
 .A h1{font-size:34px;font-weight:700;letter-spacing:-.02em}
-.A .sub{color:#666;margin-top:2px}
-.A .row{border-top:1px solid #e3e3e3}
+.A .sub{color:#5d6763;margin-top:2px}
+.A .row{border-top:1px solid #dfe4e1}
 .A .head{display:flex;width:100%;padding:15px 20px;gap:12px;align-items:baseline}
 .A .head b{flex:1;font-weight:600}
-.A .head .t{color:#444}
-.A .row.fin .head{color:#8a8a8a}.A .row.fin .head .t{color:#8a8a8a}
-.A .note{padding:0 20px 8px;color:#666;font-size:15px}
+.A .head .t{color:#4b5551}
+.A .row.fin .head{color:#6b7470}.A .row.fin .head .t{color:#6b7470}
+.A .note{padding:0 20px 8px;color:#5d6763;font-size:15px}
 .A .set{display:grid;grid-template-columns:18px 1fr 1fr 48px;align-items:center;padding:0 12px 0 20px;height:54px}
-.A .set>span{color:#777}
+.A .set>span{color:#5d6763}
 .A .step{display:flex;align-items:center;justify-content:center}
-.A .step button{width:40px;height:48px;text-align:center;font-size:22px;color:#1746d1}
+.A .step button{width:40px;height:48px;text-align:center;font-size:22px;color:#46685c}
 .A .step output{min-width:46px;text-align:center;font-weight:600}
-.A .step small{font-weight:400;font-size:13px;color:#666}
+.A .step small{font-weight:400;font-size:13px;color:#5d6763}
 .A .set.done .step button{visibility:hidden}
 .A .box{width:48px;height:48px;display:grid;place-items:center}
-.A .box i{width:26px;height:26px;border:2px solid #111;border-radius:5px;display:grid;place-items:center;font:700 17px system-ui;color:#fff}
-.A .on .box i,.A .box.on i{background:#1746d1;border-color:#1746d1}
-.A .rest{border-top:1px solid #111;position:relative;display:flex;align-items:center;padding:0 8px 0 20px;height:58px;gap:4px}
-.A .rest b{flex:1;font-size:22px}.A .rest b span:not([data-count]){font-size:15px;font-weight:400;color:#666}
-.A .rest button{height:48px;padding:0 12px;color:#1746d1;font-weight:600}
-.A .bar{position:absolute;left:0;top:-2px;height:3px;background:#1746d1}
-.A nav{display:flex;border-top:1px solid #e3e3e3}
-.A nav button{flex:1;height:52px;text-align:center;color:#666}
-.A nav .cur{color:#111;font-weight:700}
-.A h2{font-size:15px;font-weight:600;color:#666;padding:22px 20px 8px}
-.A .rem{display:flex;width:100%;align-items:center;padding:0 12px 0 20px;border-top:1px solid #e3e3e3;min-height:56px}
-.A .rem b{flex:1;font-weight:500}.A .rem time{color:#666;margin-right:8px}
-.A .rem.on b{color:#8a8a8a;text-decoration:line-through}
-.A .add{color:#1746d1;font-weight:600;padding:18px 20px;width:100%;border-top:1px solid #e3e3e3}
+.A .box i{width:26px;height:26px;border:1.5px solid #7d8984;border-radius:5px;display:grid;place-items:center;font:700 17px system-ui;color:#fff}
+.A .on .box i,.A .box.on i{background:#46685c;border-color:#46685c}
+.A .rest{border-top:1px solid #dfe4e1;position:relative;display:flex;align-items:center;padding:0 8px 0 20px;height:58px;gap:4px}
+.A .rest b{flex:1;font-size:22px}.A .rest b span:not([data-count]){font-size:15px;font-weight:400;color:#5d6763}
+.A .rest button{height:48px;padding:0 12px;color:#46685c;font-weight:600}
+.A .bar{position:absolute;left:0;top:-2px;height:3px;background:#46685c}
+.A nav{display:flex;border-top:1px solid #dfe4e1}
+.A nav button{flex:1;height:52px;text-align:center;color:#5d6763}
+.A nav .cur{color:#2b312f;font-weight:700}
+.A h2{font-size:15px;font-weight:600;color:#5d6763;padding:22px 20px 8px}
+.A .rem{display:flex;width:100%;align-items:center;padding:0 12px 0 20px;border-top:1px solid #dfe4e1;min-height:56px}
+.A .rem b{flex:1;font-weight:500}.A .rem time{color:#5d6763;margin-right:8px}
+.A .rem.on b{color:#6b7470;text-decoration:line-through}
+.A .add{color:#46685c;font-weight:600;padding:18px 20px;width:100%;border-top:1px solid #dfe4e1}
 
 /* B: Focus. One thing per screen, readable from the floor. Yellow = work, blue = rest. */
 .B{background:#ffc928;color:#14120a;font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-weight:600;font-size:21px;line-height:1.15}
@@ -121,18 +121,18 @@ ul,ol{list-style:none;padding:0}
 .C .cir .f{background:#0a7a5c;border-color:#0a7a5c;color:#fff}.C .cir .less{background:#fff;color:#0a7a5c;border-color:#0a7a5c;border-width:4px}
 
 /* shared add-reminder form */
-#add{position:absolute;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:9}
-#add form{background:#fff;color:#111;width:100%;padding:20px;display:grid;gap:14px;font:17px -apple-system,system-ui,sans-serif}
-#add h2{font-size:20px}#add label{display:grid;gap:6px;font-size:15px;color:#555}
-#add input[type=text],#add input[type=time]{height:48px;border:1px solid #888;border-radius:8px;padding:0 12px;font-size:17px;color:#111;width:100%;background:#fff}
-#add .days{display:flex;gap:6px}#add .days button{flex:1;height:44px;border:1px solid #888;border-radius:8px;text-align:center}#add .days .f{background:#111;color:#fff}
-#add .act{display:flex;gap:10px}#add .act button{flex:1;height:50px;border-radius:8px;text-align:center;font-weight:600;border:1px solid #111}#add .act .p{background:#111;color:#fff}
+#add{position:absolute;inset:0;background:#2b312f66;display:flex;align-items:flex-end;z-index:9}
+#add form{background:#f5f7f6;color:#2b312f;width:100%;padding:20px;display:grid;gap:14px;font:17px -apple-system,system-ui,sans-serif}
+#add h2{font-size:20px}#add label{display:grid;gap:6px;font-size:15px;color:#5d6763}
+#add input[type=text],#add input[type=time]{height:48px;border:1px solid #7d8984;border-radius:8px;padding:0 12px;font-size:17px;color:#2b312f;width:100%;background:#fff}
+#add .days{display:flex;gap:6px}#add .days button{flex:1;height:44px;border:1px solid #7d8984;border-radius:8px;text-align:center}#add .days .f{background:#46685c;color:#fff}
+#add .act{display:flex;gap:10px}#add .act button{flex:1;height:50px;border-radius:8px;text-align:center;font-weight:600;border:1px solid #46685c}#add .act .p{background:#46685c;color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <div id="phone"><main id="app"></main>
 <div id="switch"><button data-a="v,-1" aria-label="Previous variant">‹</button><span id="lab"></span><span><button class="r" data-a="reset">Reset</button><button data-a="v,1" aria-label="Next variant">›</button></span></div></div>
 <script>
-const NAMES={A:'Ledger',B:'Focus',C:'Day line'}, q=new URLSearchParams(location.search);
+const NAMES={A:'Ledger, calmer',B:'Focus',C:'Day line'}, q=new URLSearchParams(location.search);
 let V=NAMES[q.get('variant')]?q.get('variant'):'A', S;
 const E=(name,kg,reps,range,why,cue)=>({name,range,why,cue,target:reps,sets:[0,1,2].map(()=>({kg,reps,done:false}))});
 const R=(name,time)=>({name,time,done:false});
