@@ -4,21 +4,22 @@ import { type Place, type PlannedExercise, plan, type RepRange, type WorkoutKey 
 import type { ExerciseToShow } from './workout'
 
 /** What a place in the plan holds from a moment on, until the place is changed again. */
-export type SavedPlanChange = Place & {
-  /** Milliseconds since 1970. */
-  changedAt: number
-  exerciseId: ExerciseId
-  setCount: number
-  repRange: RepRange
-}
+export type SavedPlanChange = Place &
+  Omit<PlannedExercise, 'place'> & {
+    /** Milliseconds since 1970. */
+    changedAt: number
+  }
 
 /** The part of a plan change the user edits. */
-export type Edit = { setCount: number; repRange: RepRange }
+export type Edit = Pick<PlannedExercise, 'setCount' | 'repRange'>
+export type EditPart = 'sets' | 'min' | 'max'
 
 export const samePlace = (a: Place, b: Place) =>
   a.workoutKey === b.workoutKey && a.originalId === b.originalId
 
 export const sameRange = (a: RepRange, b: RepRange) => a.min === b.min && a.max === b.max
+
+export const sameEdit = (a: Edit, b: Edit) => a.setCount === b.setCount && sameRange(a.repRange, b.repRange)
 
 /** These bring their own rep range when swapped in. The others take the place's. */
 const ownRepRange: Partial<Record<ExerciseId, RepRange>> = {
@@ -94,7 +95,7 @@ const mostSets = 5
 const highestTop = 30
 
 /** Moves one number of an edit a step, or not at all if that would leave what the plan allows. */
-export function changeEdit(edit: Edit, part: 'sets' | 'min' | 'max', step: 1 | -1): Edit {
+export function changeEdit(edit: Edit, part: EditPart, step: 1 | -1): Edit {
   const { setCount, repRange } = edit
   const changed =
     part === 'sets'
@@ -114,7 +115,7 @@ export function editExercise(
   now: Date,
 ): Change {
   const planned = latestIn(saved, place)
-  if (planned.setCount === setCount && sameRange(planned.repRange, repRange)) return {}
+  if (sameEdit(planned, { setCount, repRange })) return {}
   return changePlace(saved, place, { exerciseId: planned.exerciseId, setCount, repRange }, now)
 }
 
@@ -123,7 +124,7 @@ const inPlace = (supersets: PlannedExercise[][], place: Place) =>
 
 const originalIn = (place: Place) => inPlace(plan[place.workoutKey], place)
 
-const latestIn = (saved: SavedData, place: Place) => inPlace(latestPlan(saved, place.workoutKey), place)
+export const latestIn = (saved: SavedData, place: Place) => inPlace(latestPlan(saved, place.workoutKey), place)
 
 function changePlace(saved: SavedData, place: Place, held: Omit<PlannedExercise, 'place'>, now: Date): Change {
   const { workoutKey, originalId } = place

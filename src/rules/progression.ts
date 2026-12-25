@@ -58,16 +58,25 @@ function progressFor(saved: SavedData, planned: PlannedExercise, day: Day): Prog
   let progress: Progress | null = null
   let last: { day: Day; repRange: RepRange } | null = null
   for (const workout of saved.workouts.toSorted((a, b) => a.startedAt - b.startedAt)) {
-    const done = saved.sets.filter((set) => set.workoutId === workout.id && set.exerciseId === exerciseId)
+    const done = saved.sets
+      .filter((set) => set.workoutId === workout.id && set.exerciseId === exerciseId)
+      .toSorted((a, b) => a.number - b.number)
     if (done.length === 0) continue
     // The sets and rep range it had then, which the plan may have changed since.
     const { setCount, target } = done[0]!
     const plannedThen = { ...planned, setCount, repRange: target.repRange }
-    // The weight it started at was shown on its first set.
-    progress ??= firstTime(plannedThen, done.find(({ number }) => number === 1)?.target.weightKg ?? exercise.startKg)
+    // The weight it started at was shown on the first set done.
+    progress ??= firstTime(plannedThen, target.weightKg)
     // Eased as it was when shown, so meeting an eased target counts.
-    if (last) progress = carryOver(progress, last, exercise, plannedThen, workout.day)
-    progress = progressAfter(progress, done, exercise, plannedThen)
+    if (last) {
+      // Sets that only the other workout has keep their targets, as if skipped.
+      const isOther = workout.key !== planned.place.workoutKey
+      const kept = isOther ? Math.max(setCount, progress.reps.length) : setCount
+      progress = carryOver(progress, last, exercise, { ...plannedThen, setCount: kept }, workout.day)
+    }
+    const { weightKg, reps }: Progress = progress
+    progress = progressAfter({ ...progress, reps: reps.slice(0, setCount) }, done, exercise, plannedThen)
+    if (progress.weightKg === weightKg) progress = { ...progress, reps: [...progress.reps, ...reps.slice(setCount)] }
     last = { day: workout.day, repRange: target.repRange }
   }
   return progress && last && carryOver(progress, last, exercise, planned, day)
@@ -220,7 +229,7 @@ function progressAfter(
   }
 
   if (isLow && lowResults >= 2 && !changed) {
-    const easier = exercisesFor(place).find(({ id }) => id === easierSwap(exercise.id))
+    const easier = easierSwap(exercise.id, exercisesFor(place))
     return {
       weightKg,
       reps: before.reps.map((target) => target && Math.min(needed, target)),

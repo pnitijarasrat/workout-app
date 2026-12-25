@@ -10,7 +10,7 @@ import {
   type WorkoutKey,
   warmUp,
 } from './plan'
-import { type Edit, exercisesFor, latestPlan, planFor, sameRange } from './planChanges'
+import { type Edit, exercisesFor, latestIn, planFor, sameEdit } from './planChanges'
 import { type ExerciseTargets, targetsFor } from './progression'
 
 export type SetToShow = {
@@ -31,6 +31,8 @@ export type ExerciseToShow = {
   reason: string
   /** What it can be swapped for, including the way back to the original. */
   swaps: Exercise[]
+  /** The sets and rep range as last changed, to edit from. */
+  edit: Edit
   /** A change to this place that starts next time, or null if there is none. */
   nextTime: ({ exercise: Exercise } & Edit) | null
 }
@@ -75,7 +77,6 @@ export function workoutToShow(
   const day = current?.day ?? dayOf(now, timeZone)
   // Leaving out the current workout keeps its targets fixed while it is logged.
   const before = { ...saved, workouts: saved.workouts.filter(({ id }) => id !== current?.id) }
-  const latest = latestPlan(saved, key)
 
   return {
     id: current?.id ?? null,
@@ -86,10 +87,10 @@ export function workoutToShow(
     effortCue,
     status: !current ? 'not started' : current.endedAt === null ? 'in progress' : 'ended',
     next: other(key),
-    supersets: planFor(saved, key, current?.id ?? null).map((superset, row) =>
-      superset.map((planned, column) => ({
+    supersets: planFor(saved, key, current?.id ?? null).map((superset) =>
+      superset.map((planned) => ({
         ...showExercise(planned, targetsFor(before, planned, day), logged, drafts[planned.exerciseId] ?? {}),
-        ...showChanges(planned, latest[row]![column]!),
+        ...showChanges(planned, latestIn(saved, planned.place)),
       })),
     ),
   }
@@ -121,15 +122,13 @@ function showExercise(
 function showChanges(
   now: PlannedExercise,
   latest: PlannedExercise,
-): Pick<ExerciseToShow, 'place' | 'swaps' | 'nextTime'> {
+): Pick<ExerciseToShow, 'place' | 'swaps' | 'edit' | 'nextTime'> {
   const { place, exerciseId, setCount, repRange } = latest
-  const isNow =
-    now.exerciseId === exerciseId &&
-    now.setCount === setCount &&
-    sameRange(now.repRange, repRange)
+  const isNow = now.exerciseId === exerciseId && sameEdit(now, latest)
   return {
     place,
     swaps: exercisesFor(place).filter(({ id }) => id !== exerciseId),
+    edit: { setCount, repRange },
     nextTime: isNow ? null : { exercise: getExercise(exerciseId), setCount, repRange },
   }
 }

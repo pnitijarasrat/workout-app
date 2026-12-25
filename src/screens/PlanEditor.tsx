@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { changeEdit, type Edit, type ExerciseId, type ExerciseToShow } from '../rules'
+import { useEffect, useRef, useState } from 'react'
+import { changeEdit, type Edit, type EditPart, type ExerciseId, type ExerciseToShow } from '../rules'
 import { Stepper } from './Stepper'
 
 type PlanEditorProps = {
@@ -11,18 +11,25 @@ type PlanEditorProps = {
 
 /** Swaps an exercise, or edits its sets and rep range. */
 export function PlanEditor({ item, onSwap, onEdit }: PlanEditorProps) {
-  const { exercise, place, sets, swaps, nextTime } = item
+  const { exercise, place, swaps, nextTime } = item
   const [open, setOpen] = useState<'swap' | 'edit' | null>(null)
   const [edit, setEdit] = useState<Edit | null>(null)
+
+  const panel = useRef<HTMLDivElement>(null)
+
+  // It opens below the sets, which can be off screen.
+  useEffect(() => {
+    if (open) panel.current?.scrollIntoView({ block: 'nearest' })
+  }, [open])
 
   const close = () => setOpen(null)
 
   function startEdit() {
-    setEdit(nextTime ?? { setCount: sets.length, repRange: sets[0]!.target.repRange })
+    setEdit(item.edit)
     setOpen('edit')
   }
 
-  const step = (part: 'sets' | 'min' | 'max') => (by: 1 | -1) =>
+  const step = (part: EditPart) => (by: 1 | -1) =>
     setEdit((current) => current && changeEdit(current, part, by))
 
   return (
@@ -44,7 +51,7 @@ export function PlanEditor({ item, onSwap, onEdit }: PlanEditorProps) {
         </div>
       )}
       {open === 'swap' && (
-        <div className="swaps" role="group" aria-label={`Swap ${exercise.name}`}>
+        <div className="swaps" ref={panel} role="group" aria-label={`Swap ${exercise.name}`}>
           {swaps.map(({ id, name }) => (
             <button
               key={id}
@@ -62,7 +69,7 @@ export function PlanEditor({ item, onSwap, onEdit }: PlanEditorProps) {
         </div>
       )}
       {open === 'edit' && edit && (
-        <div role="group" aria-label={`Edit ${exercise.name}`}>
+        <div ref={panel} role="group" aria-label={`Edit ${exercise.name}`}>
           <div className="setting">
             <span>Sets</span>
             <Stepper value={edit.setCount} unit="sets" less="Fewer sets" more="More sets" onStep={step('sets')} />

@@ -280,6 +280,7 @@ test('swapping an exercise replaces it, keeps it open, and lasts after reopening
   await page.getByRole('button', { name: 'Swap' }).click()
   const swaps = page.getByRole('group', { name: 'Swap Goblet squat' }).getByRole('button')
   await expect(swaps).toHaveText(['Two-dumbbell squat', 'Reverse lunge', 'Cancel'])
+  await expect(swaps.last()).toBeInViewport({ ratio: 1 })
   await swaps.filter({ hasText: 'Reverse lunge' }).click()
 
   await expect(page.getByRole('list', { name: 'Reverse lunge sets' })).toBeVisible()

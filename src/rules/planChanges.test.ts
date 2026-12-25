@@ -348,3 +348,37 @@ test("a change counts as the latest even if the phone's clock was set back", () 
 
   expect(idsIn(saved, firstDay).flat()).toContain('two-dumbbell-squat')
 })
+
+test('fewer sets in one workout leave the targets of the other sets alone in the other workout', () => {
+  const id = 'romanian-deadlift'
+  const inB = goTo(train(noData, id, [14, 11, 8]), 'B')
+  const done = log(edit(inB, id, 1, [8, 15]), id, [14])
+
+  expect(targets(goTo(done, 'A'), id)).toMatchObject({ weightKg: 10, reps: [15, 12, 9] })
+  // Within one workout, a set added again copies the last one.
+  const back = edit(goTo(done, 'B'), id, 3, [8, 15])
+  expect(targets(back, id).reps).toEqual([15, 15, 15])
+})
+
+test('a swapped-in exercise also gets an easier swap suggested', () => {
+  const veryLow: Done = [4, 4, 4]
+  const twice = (from: ExerciseId, to: ExerciseId) =>
+    goTo(train(log(swap(goTo(noData, 'B'), from, to), to, veryLow), to, veryLow, 'B'), 'B')
+
+  expect(targets(twice('push-up', 'feet-raised-push-up'), 'feet-raised-push-up').reason).toBe(
+    'Most sets were below 8 two times in a row. An easier swap: Push-up.',
+  )
+  expect(targets(twice('one-leg-calf-raise', 'heel-off-step-calf-raise'), 'heel-off-step-calf-raise').reason).toBe(
+    'Most sets were below 12 two times in a row. An easier swap: Two-leg raise.',
+  )
+})
+
+test('skipping the first set at a raised starting weight is not taken for a changed weight either', () => {
+  const heavy = goTo(train(noData, 'goblet-squat', [[24, 12], [24, 12], [24, 12]]), 'A')
+  const id = 'two-dumbbell-squat'
+  let saved = swap(heavy, 'goblet-squat', id)
+  const now = nextTime(saved)
+  for (const number of [2, 3]) saved = applyChange(saved, logSet(saved, show(saved, now), id, number, now, zone))
+
+  expect(targets(goTo(saved, 'A'), id)).toMatchObject({ weightKg: 12, reason: expect.stringMatching(/^One more rep/) })
+})

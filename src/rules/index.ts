@@ -13,7 +13,7 @@ export {
   workoutBefore,
 } from './log'
 export type { RepRange, WorkoutKey } from './plan'
-export { changeEdit, type Edit, editExercise, type SavedPlanChange, swapExercise } from './planChanges'
+export { changeEdit, type Edit, type EditPart, editExercise, type SavedPlanChange, swapExercise } from './planChanges'
 export { addRest, endRest, type RestToShow, restToShow, type SavedRest } from './rest'
 export { changeRestLength, defaultSettings, setBeep, type Settings } from './settings'
 export {

@@ -29,7 +29,7 @@ const setKey = ({ workoutId, exerciseId, number }: SavedSet): [string, string, n
 ]
 
 /** Sets saved before targets had exact reps were shown the rep range, and before the plan could change it had 3 sets. */
-const inFull = (set: SavedSet): SavedSet => ({
+const upgradeSet = (set: SavedSet): SavedSet => ({
   ...set,
   setCount: set.setCount ?? 3,
   target: { ...set.target, reps: set.target.reps ?? null },
@@ -77,7 +77,7 @@ export function load(): Promise<SavedData> {
     ])
     return {
       workouts,
-      sets: sets.map(inFull),
+      sets: sets.map(upgradeSet),
       planChanges,
       rest: rest ?? null,
       settings: { ...defaultSettings, ...settings },

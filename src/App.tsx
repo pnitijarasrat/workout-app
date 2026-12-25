@@ -86,7 +86,7 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
       const after = await act((data) => unlogSet(data, workout, id, set.number))
       if (after) {
         setDrafts((current) => keepLogged(current, item, set))
-        keepOpen(after, item, newLeftId)
+        followPlace(after, item, newLeftId)
       }
       return
     }
@@ -97,7 +97,7 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
   }
 
   /** Keeps an exercise's place open, whichever exercise is there now. */
-  function keepOpen(after: SavedData, { exercise, place }: ExerciseToShow, left = leftId) {
+  function followPlace(after: SavedData, { exercise, place }: ExerciseToShow, left = leftId) {
     const items = workoutToShow(after, new Date(), localTimeZone(), {}, left).supersets.flat()
     const id = items.find((item) => item.place.originalId === place.originalId)?.exercise.id
     if (id) setOpenId((current) => (current === exercise.id ? id : current))
@@ -105,7 +105,7 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
 
   async function changePlan(item: ExerciseToShow, action: (data: SavedData) => Change) {
     const after = await act(action)
-    if (after) keepOpen(after, item)
+    if (after) followPlace(after, item)
     return after !== null
   }
 
