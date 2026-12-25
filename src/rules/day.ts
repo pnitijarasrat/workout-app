@@ -49,6 +49,8 @@ export function daysBetween(from: Day, to: Day): number {
   return (Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000)
 }
 
+export const dayAfter = (day: Day): Day => new Date(Date.parse(day) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
 export function weekdayOf(day: Day): Weekday {
   // getUTCDay counts from Sunday.
   return allWeekdays[(new Date(day).getUTCDay() + 6) % 7]!

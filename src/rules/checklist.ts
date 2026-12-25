@@ -11,7 +11,7 @@ export type SavedReminder = {
   times: ReminderTime[]
 }
 
-const isDeleted = ({ times }: SavedReminder) => times.length === 0
+export const isDeleted = ({ times }: SavedReminder) => times.length === 0
 
 /** The id stays when the time is moved, so that ticks stay too. It is unique within the reminder. */
 type ReminderTime = { id: number; time: ClockTime }
@@ -62,7 +62,7 @@ const partOf = (time: ClockTime) =>
   partsOfDay.findLast(({ from }) => sinceDayStart(from) <= sinceDayStart(time))!.name
 
 /** The last version of each reminder, in the order they were added. */
-function lastVersions(reminders: SavedReminder[]): SavedReminder[] {
+export function lastVersions(reminders: SavedReminder[]): SavedReminder[] {
   const last = new Map<string, SavedReminder>()
   for (const version of reminders.toSorted((a, b) => (a.fromDay < b.fromDay ? -1 : 1))) last.set(version.id, version)
   // An id is the moment the reminder was added.
@@ -73,18 +73,23 @@ function lastVersions(reminders: SavedReminder[]): SavedReminder[] {
 const remindersOn = ({ reminders }: SavedData, day: Day) =>
   lastVersions(reminders.filter(({ fromDay }) => fromDay <= day))
 
+/** The rows a day has, ticked or not. */
+export const rowsOn = (saved: SavedData, day: Day): Pick<ChecklistRow, 'reminderId' | 'timeId' | 'name' | 'time'>[] =>
+  remindersOn(saved, day)
+    .filter(({ weekdays }) => weekdays.includes(weekdayOf(day)))
+    .flatMap(({ id: reminderId, name, times }) =>
+      times.map(({ id: timeId, time }) => ({ reminderId, timeId, name, time })),
+    )
+
 /** Today's checklist. */
 export function checklistToShow(saved: SavedData, now: Date, timeZone: string): ChecklistToShow {
   const day = dayOf(now, timeZone)
   const minutesNow = sinceDayStart(clockTimeOf(now, timeZone))
-  const rows = remindersOn(saved, day)
-    .filter(({ weekdays }) => weekdays.includes(weekdayOf(day)))
-    .flatMap(({ id: reminderId, name, times }) =>
-      times.map(({ id: timeId, time }): ChecklistRow => {
-        const ticked = saved.ticks.some((tick) => sameTick(tick, { day, reminderId, timeId }))
-        return { reminderId, timeId, name, time, due: sinceDayStart(time) <= minutesNow, ticked }
-      }),
-    )
+  const rows = rowsOn(saved, day)
+    .map((row): ChecklistRow => {
+      const ticked = saved.ticks.some((tick) => sameTick(tick, { day, ...row }))
+      return { ...row, due: sinceDayStart(row.time) <= minutesNow, ticked }
+    })
     .toSorted((a, b) => sinceDayStart(a.time) - sinceDayStart(b.time))
 
   return {

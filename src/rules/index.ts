@@ -43,9 +43,18 @@ export { openingTab, type Tab, tabs } from './openingTab'
 export type { RepRange, WorkoutKey } from './plan'
 export { changeEdit, type Edit, type EditPart, editExercise, type SavedPlanChange, swapExercise } from './planChanges'
 export { type Answer, answerPrompt, keepAllGoing, type Prompt, type SavedAnswer, stallTimes } from './prompts'
+export type { ReminderCount } from './reminderCounts'
 export { addRest, endRest, type RestToShow, restToShow, type SavedRest } from './rest'
 export { changeRestLength, defaultSettings, setBeep, type Settings } from './settings'
 export { type SavedTimeZone, seeTimeZone } from './timeZones'
+export {
+  addWeighIn,
+  type BodyWeightToShow,
+  correctWeighIn,
+  deleteWeighIn,
+  type SavedWeighIn,
+  weighInProblem,
+} from './weighIns'
 export {
   changeReps,
   changeWeight,

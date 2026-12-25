@@ -82,3 +82,72 @@ test('an exercise shows its progress as a line, with weight and reps', async ({ 
     /2 Jan 2026.*10 kg × 8/,
   ])
 })
+
+const openView = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'Show' }).getByRole('button', { name }).click()
+
+test('weigh-ins are added, corrected and deleted, with a line from the second one', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T08:00:00') })
+  await page.goto('./')
+  await openHistory(page)
+  await openView(page, 'Weight')
+  const weighIns = page.getByRole('list', { name: 'Weigh-ins' }).getByRole('listitem')
+  await page.getByRole('button', { name: 'Add weigh-in' }).click()
+  await page.getByLabel("Today's weight").fill('6')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Enter a weight from 30 to 250 kg.')
+  await page.getByLabel("Today's weight").fill('60,5')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(weighIns).toHaveText([/2 Jan 2026.*60\.5 kg/])
+  // A day has one weigh-in, so today's can now only be corrected.
+  await expect(page.getByRole('button', { name: 'Add weigh-in' })).toBeHidden()
+  await expect(page.getByRole('img')).toBeHidden()
+
+  await page.clock.setSystemTime(new Date('2026-01-09T08:00:00'))
+  await page.reload()
+  await openHistory(page)
+  await openView(page, 'Weight')
+  await page.getByRole('button', { name: 'Add weigh-in' }).click()
+  await page.getByLabel("Today's weight").fill('66')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(weighIns).toHaveCount(2)
+
+  await weighIns.first().getByRole('button', { name: 'Correct' }).click()
+  await page.getByLabel('Weight on Fri 9 Jan 2026').fill('61')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('img', { name: 'Body weight, from 60.5 kg to 61 kg' })).toBeVisible()
+
+  await weighIns.last().getByRole('button', { name: 'Correct' }).click()
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(weighIns).toHaveText([/9 Jan 2026.*61 kg/])
+
+  await page.reload()
+  await openHistory(page)
+  await openView(page, 'Weight')
+  await expect(weighIns).toHaveText([/9 Jan 2026.*61 kg/])
+})
+
+test('each reminder shows a plain count of the days that have ended', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T18:00:00') })
+  await page.goto('./')
+  await openHistory(page)
+  await openView(page, 'Reminders')
+  await expect(page.getByText(/^No reminders yet/)).toBeVisible()
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Checklist' }).click()
+  await page.getByRole('button', { name: 'Add reminder' }).click()
+  await page.getByLabel('Name').fill('Creatine')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('checkbox', { name: 'Creatine' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Creatine' })).toBeChecked()
+  await openHistory(page)
+  await openView(page, 'Reminders')
+  const reminders = page.getByRole('list', { name: 'Reminder counts' }).getByRole('listitem')
+  await expect(reminders).toHaveText([/Creatine.*Nothing to count yet/])
+
+  await page.clock.setSystemTime(new Date('2026-01-05T18:00:00'))
+  await page.reload()
+  await openHistory(page)
+  await openView(page, 'Reminders')
+  await expect(reminders).toHaveText([/Creatine.*1 of 3/])
+})

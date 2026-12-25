@@ -1,20 +1,21 @@
-import type { ProgressPoint } from '../rules'
-
 const width = 350
 const height = 110
 /** Room for the last point's dot. */
 const edge = 6
 
-/** A line through an exercise's points, spaced by time. It needs at least two. */
-export function ProgressLine({ points, label }: { points: ProgressPoint[]; label: string }) {
-  const x = scale(points.map(({ startedAt }) => startedAt), edge, width - edge)
+/** When it was, in milliseconds since 1970, and how high it is. */
+type LinePoint = { at: number; level: number }
+
+/** A line through points, spaced by time. It needs at least two. */
+export function ProgressLine({ points, label }: { points: LinePoint[]; label: string }) {
+  const x = scale(points.map(({ at }) => at), edge, width - edge)
   const y = scale(points.map(({ level }) => level), height - edge, edge)
   const last = points.at(-1)!
 
   return (
     <svg className="line" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-      <polyline points={points.map(({ startedAt, level }) => `${x(startedAt)},${y(level)}`).join(' ')} />
-      <circle cx={x(last.startedAt)} cy={y(last.level)} r={5} />
+      <polyline points={points.map(({ at, level }) => `${x(at)},${y(level)}`).join(' ')} />
+      <circle cx={x(last.at)} cy={y(last.level)} r={5} />
     </svg>
   )
 }

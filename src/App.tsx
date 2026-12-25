@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   addReminder,
   addRest,
+  addWeighIn,
   type Answer,
   answerPrompt,
   type Change,
@@ -12,7 +13,9 @@ import {
   checklistToShow,
   type Correction,
   correctSet,
+  correctWeighIn,
   deleteReminder,
+  deleteWeighIn,
   type Drafts,
   type Edit,
   editableReminders,
@@ -43,6 +46,7 @@ import {
   workoutBefore,
   workoutToShow,
 } from './rules'
+import type { WeighInActions } from './screens/BodyWeight'
 import { ChecklistScreen, type OpenReminder } from './screens/ChecklistScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { RestBar } from './screens/RestBar'
@@ -151,6 +155,15 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
     return after !== null
   }
 
+  const weighInActions: WeighInActions = {
+    onAdd: async (weight) => {
+      const time = new Date()
+      return (await act(() => addWeighIn(weight, time, localTimeZone()))) !== null
+    },
+    onCorrect: async (day, weight) => (await act((data) => correctWeighIn(data, day, weight))) !== null,
+    onDelete: async (day) => (await act(() => deleteWeighIn(day))) !== null,
+  }
+
   async function changeReminder(action: (data: SavedData, time: Date, timeZone: string) => Change) {
     // Read at the tap, as the save can wait for others.
     const time = new Date()
@@ -194,6 +207,7 @@ function Tabs({ saved, saveFailed, act, record }: TabsProps) {
           <HistoryScreen
             history={historyToShow(saved, now, localTimeZone())}
             onCorrect={correct}
+            weighInActions={weighInActions}
             onClose={() => setHistoryOpen(false)}
           />
         ) : tab === 'Workout' ? (
