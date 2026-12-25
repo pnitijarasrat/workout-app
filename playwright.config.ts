@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { afterFirstRun } from './e2e/installedApp'
 
 const port = 4173
 
@@ -12,6 +13,10 @@ export default defineConfig({
     baseURL: `http://localhost:${port}/workout-app/`,
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'first run', testMatch: '*.setup.ts' },
+    { name: 'app', dependencies: ['first run'], use: { storageState: afterFirstRun } },
+  ],
   // Tests run against the built app, because offline use only exists there.
   webServer: {
     command: `npm run build && npm run preview -- --port ${port} --strictPort`,

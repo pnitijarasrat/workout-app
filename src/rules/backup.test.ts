@@ -86,13 +86,13 @@ function read(text: string): Backup {
 
 test('export then import returns the same data', () => {
   const saved = fullData()
-  const { rest, timeZones, exports, ...kept } = saved
+  const { rest, timeZones, exports, firstRunDone, ...kept } = saved
   for (const [kind, value] of Object.entries(kept)) {
     if (Array.isArray(value)) expect(value, kind).not.toHaveLength(0)
   }
   expect(rest).not.toBeNull()
 
-  const { rest: _, timeZones: __, exports: ___, ...restored } = restoreBackup(read(exportText(saved)), null)
+  const { rest: _, timeZones: __, exports: ___, firstRunDone: ____, ...restored } = restoreBackup(read(exportText(saved)), null)
 
   expect(restored).toEqual(kept)
 })
@@ -101,6 +101,8 @@ test('an empty app can be exported and imported too', () => {
   expect(restoreBackup(read(exportText(noData)), null)).toEqual({
     ...noData,
     exports: { lastExportAt: exportedAt.getTime(), nudgeHiddenAt: null },
+    // An import takes the place of the first run.
+    firstRunDone: true,
   })
 })
 

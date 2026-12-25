@@ -1,6 +1,6 @@
 import { appendFile, cp } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './installedApp'
 import { preview } from 'vite'
 
 test('a new version waits for a tap, and never reloads the app by itself', async ({ page }, testInfo) => {
@@ -15,6 +15,9 @@ test('a new version waits for a tap, and never reloads the app by itself', async
   })
   try {
     await page.goto(server.resolvedUrls!.local[0]!)
+    // Another port is another address, with its own storage.
+    await page.getByRole('button', { name: 'Start' }).click()
+    await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready
     })

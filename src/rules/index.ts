@@ -28,6 +28,7 @@ export {
   toggleRow,
 } from './checklist'
 export { allWeekdays, dayOf, toggleWeekday, type Weekday } from './day'
+export { erasedData, finishFirstRun } from './firstRun'
 export { type Exercise, type ExerciseId, allExercises, swapAlternatives } from './exercises'
 export {
   changeCorrection,

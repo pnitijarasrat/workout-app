@@ -2,7 +2,7 @@ import type { Backup, SavedData, Weekday } from '../rules'
 import { EraseData } from './EraseData'
 import { ImportBackup } from './ImportBackup'
 import { RestSettings, type RestSettingsProps } from './RestSettings'
-import { WeekdayPicker } from './WeekdayPicker'
+import { TrainingDays } from './TrainingDays'
 
 type SettingsScreenProps = RestSettingsProps & {
   onToggleTrainingDay: (day: Weekday) => void
@@ -31,9 +31,6 @@ export function SettingsScreen({
   onClose,
   ...restActions
 }: SettingsScreenProps) {
-  const { trainingDays } = settings
-  const onlyDay = trainingDays.length === 1 ? trainingDays[0]! : null
-
   return (
     <>
       <button type="button" className="back" onClick={onClose}>
@@ -42,14 +39,9 @@ export function SettingsScreen({
       <header>
         <h1>Settings</h1>
       </header>
-      <section className="training-days" aria-labelledby="training-days">
+      <section aria-labelledby="training-days">
         <h2 id="training-days">Training days</h2>
-        <WeekdayPicker label="Training days" chosen={trainingDays} fixed={onlyDay} onToggle={onToggleTrainingDay} />
-        <p className="cue">
-          {onlyDay
-            ? 'Keep at least one training day.'
-            : 'A rest day between workouts is best, but you can train on any day.'}
-        </p>
+        <TrainingDays chosen={settings.trainingDays} onToggle={onToggleTrainingDay} />
       </section>
       <section aria-labelledby="rest-timer">
         <h2 id="rest-timer">Rest timer</h2>

@@ -6,7 +6,7 @@ type ImportBackupProps = {
   /** Null if it can't be opened. */
   onPhone: SavedData | null
   timeZone: string
-  /** Shares the data on the phone. Left out if it can't be opened. */
+  /** Shares the data on the phone. Left out if it can't be opened, or nothing was entered yet. */
   onExport?: () => void
   /** Nothing is replaced meanwhile, so the export is always of what was there. */
   exporting?: boolean

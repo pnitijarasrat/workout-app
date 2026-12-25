@@ -24,8 +24,10 @@ import {
   editExercise,
   editReminder,
   endRest,
+  erasedData,
   type ExerciseId,
   type ExerciseToShow,
+  finishFirstRun,
   finishWorkout,
   hideNudge,
   historyToShow,
@@ -35,7 +37,6 @@ import {
   makeBackup,
   nextExercise,
   nextWorkoutToShow,
-  noData,
   openingTab,
   recordExport,
   restoreBackup,
@@ -57,11 +58,14 @@ import {
 } from './rules'
 import type { WeighInActions } from './screens/BodyWeight'
 import { ChecklistScreen, type OpenReminder } from './screens/ChecklistScreen'
+import { FirstRunScreen } from './screens/FirstRunScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { ImportBackup } from './screens/ImportBackup'
+import { InstallScreen } from './screens/InstallScreen'
 import { RestBar } from './screens/RestBar'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
+import { isInstalled } from './isInstalled'
 import { shareJson } from './shareFile'
 import { prepareSound } from './sound'
 import { useAppUpdate } from './useAppUpdate'
@@ -74,6 +78,11 @@ import { useTimeZoneRecord } from './useTimeZoneRecord'
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function App() {
+  // The dev server is only ever opened in a browser, so it goes straight to the app.
+  return isInstalled() || import.meta.env.DEV ? <InstalledApp /> : <InstallScreen />
+}
+
+function InstalledApp() {
   const { saved, openFailed, open, replacements, replace, ...actions } = useSavedData()
   const update = useAppUpdate()
   const importBackup = (backup: Backup) => replace((onPhone) => restoreBackup(backup, onPhone))
@@ -90,6 +99,21 @@ export function App() {
       </div>
     )
   }
+  if (saved && !saved.firstRunDone) {
+    return (
+      <div className="app">
+        <FirstRunScreen
+          saved={saved}
+          timeZone={localTimeZone()}
+          onToggleTrainingDay={(day) => actions.act((data) => toggleTrainingDay(data, day))}
+          onStart={() => actions.act(finishFirstRun)}
+          onImport={importBackup}
+        />
+        {update.ready && <UpdateReady onUpdate={update.apply} />}
+        {actions.saveFailed && <SaveFailed />}
+      </div>
+    )
+  }
   return (
     saved && (
       // Starts again on replaced data, as what was open or half filled in was about the old.
@@ -97,7 +121,7 @@ export function App() {
         key={replacements}
         saved={saved}
         onImport={importBackup}
-        onErase={() => replace(() => noData)}
+        onErase={() => replace(() => erasedData)}
         update={update}
         {...actions}
       />
@@ -323,11 +347,7 @@ function Tabs({ saved, onImport, onErase, update, saveFailed, storageGranted, ac
         )}
       </main>
       {update.ready && <UpdateReady onUpdate={update.apply} />}
-      {saveFailed && (
-        <p className="save-failed" role="alert">
-          Couldn't save. Try again.
-        </p>
-      )}
+      {saveFailed && <SaveFailed />}
       {exportFailed && (
         <p className="save-failed" role="alert">
           Couldn't export. Try again.
@@ -371,6 +391,14 @@ function UpdateReady({ onUpdate }: { onUpdate: () => void }) {
         Update
       </button>
     </div>
+  )
+}
+
+function SaveFailed() {
+  return (
+    <p className="save-failed" role="alert">
+      Couldn't save. Try again.
+    </p>
   )
 }
 

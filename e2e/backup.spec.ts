@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './installedApp'
 
 type Shared = { name: string; type: string; text: string }
 
