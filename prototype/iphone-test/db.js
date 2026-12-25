@@ -1,4 +1,4 @@
-// Shared by the page and the service worker.
+// The log and the storage marker.
 self.db = {
   open() {
     return new Promise((ok, no) => {

@@ -16,10 +16,6 @@ const CHECKS = {
   widget: [["handoff", "Prompts when sending (write their words in the note)", ["None", "First time only", "Every time"]],
     ["backLink", "Return by link came back to", ["This app", "Safari", "Stayed in Scriptable"]], ["backShortcut", "Return by Shortcut came back to", ["This app", "Safari", "Stayed elsewhere"]],
     ["redraw", "The widget showed the new snapshot number", ["Straight away", "Within 5 min", "Later", "Never"]], ["widgetTap", "Tapping the widget opened", ["This app", "Safari", "Something else"]]],
-  now: [["nowClassic", "Classic arrived while locked", ["On time", "Late", "Never"]], ["nowDecl", "Declarative arrived while locked", ["On time", "Late", "Never"]]],
-  night: [["nightClassic", "Night 1, classic arrived", ["On time", "Late", "Never"]], ["nightClassicTap", "Night 1, tapping it opened", ["App, \"Opened by classic\"", "App, but not that", "Nothing"]],
-    ["nightDecl", "Night 2, declarative arrived", ["On time", "Late", "Never"]], ["nightDeclTap", "Night 2, tapping it opened", ["App, \"Opened by declarative\"", "App, but not that", "Nothing"]]],
-  day: [["dayClassic", "25 hours: classic arrived", ["On time", "Late", "Never"]], ["dayDecl", "25 hours: declarative arrived", ["On time", "Late", "Never"]]],
   erase: [["eraseSite", "Deleting this site's data in Settings", ["Marker kept", "Marker gone", "Site not listed"]], ["eraseIcon", "Deleting and re-adding the icon", ["Marker kept", "Marker gone"]],
     ["eraseAll", "Optional: clearing all Safari data", ["Marker kept", "Marker gone", "Skipped"]]],
 };
@@ -30,7 +26,6 @@ const MODES = {
   B: ["B: Playback", "Web Audio marked as playback, like a music app."],
   C: ["C: Transient", "Web Audio marked as a short alert over other audio."],
   D: ["D: Long track", "One audio track: silence, then the beeps at the end."],
-  E: ["E: Push", "The server sends a notification at the end. Notifications must be allowed."],
 };
 
 function checkRow(id, question, options) {
@@ -70,38 +65,13 @@ function showStatus() {
   $("#status").textContent = (installed() ? "" : "Not running from the Home Screen icon. ") + `Opened by ${openedBy} · visible since ${clock(Date.now())}`;
 }
 opened(location.href, "Page loaded");
-history.replaceState(null, "", "/");
+history.replaceState(null, "", location.pathname);
 addEventListener("pageshow", e => { if (e.persisted) opened(location.href, "Page restored"); });
 document.addEventListener("visibilitychange", () => {
   db.log(document.hidden ? "App hidden" : "App visible");
   if (document.hidden) openedBy = "nothing passed on (icon, app switcher, or a link that got lost)"; // never show an old tap
   if (!document.hidden) { showStatus(); resumeTimer(); }
 });
-navigator.serviceWorker?.addEventListener("message", e => opened(e.data.url, "Notification tap"));
-const ready = navigator.serviceWorker ? navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready) : Promise.reject(new Error("No service worker here"));
-ready.catch(() => {});
-
-/* ---------- reminders ---------- */
-async function api(path, body) {
-  const r = await fetch("/api/" + path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
-}
-const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-async function subscription() {
-  const reg = await ready, old = await reg.pushManager.getSubscription();
-  return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(await (window.pushKey ||= api("key").then(d => d.key))) });
-}
-async function schedule(style, inMs, title) {
-  const due = Date.now() + inMs;
-  const r = await api("schedule", { subscription: await subscription(), style, inMs, title, body: `Due ${clock(due)}` });
-  db.log(`Scheduled ${style} "${title}" for ${clock(r.due)}`); return r.due;
-}
-const WHEN = {
-  minute: () => [60e3, "1 minute"],
-  morning: () => { const d = new Date(); d.setHours(8, 0, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); return [d - Date.now(), "overnight"]; },
-  day: () => [25 * 3600e3, "25 hours"], dayLater: () => [25 * 3600e3 + 300e3, "25 hours"],
-};
-
 /* ---------- rest timer ---------- */
 let run = null;
 function beeps(ctx, inSeconds) {
@@ -130,11 +100,11 @@ async function startTimer(seconds) {
     if ("ABC".includes(mode)) {
       me.ctx = new AudioContext(); me.ctx.onstatechange = () => db.log(`Timer ${me.mode} audio is ${me.ctx.state}`);
       await me.ctx.resume(); if (run === me) me.osc = beeps(me.ctx, (me.end - Date.now()) / 1000);
-    } else if (mode === "D") {
+    } else {
       me.audio = new Audio(track(seconds)); me.audio.onended = () => db.log(`Timer D track ended ${((Date.now() - me.end) / 1000 - 1).toFixed(1)} s late`);
       me.audio.onpause = () => { if (!me.audio.ended) db.log(`Timer D track paused at ${me.audio.currentTime.toFixed(1)} s`); };
       await me.audio.play();
-    } else await schedule("classic", seconds * 1000, "Rest over");
+    }
   } catch (e) { db.log(`Timer ${me.mode} failed: ${e.message}`); say("mode-note", "Failed: " + e.message); }
 }
 function tick(me) {
@@ -182,28 +152,22 @@ async function showMarker() {
 async function report() {
   const rows = [...Object.values(CHECKS).flat().map(([id, q]) => [id, q]), ...Object.keys(MODES).flatMap(m => TIMER_CHECKS.map(([id, q]) => [m + "." + id, m + ". " + q]))]
     .filter(([id]) => store[id] || store[id + ".note"]).map(([id, q]) => `- ${q}: ${store[id] || "?"}${store[id + ".note"] ? ` (${store[id + ".note"]})` : ""}`);
-  const jobs = await api("jobs").catch(() => []), logs = await db.logs().catch(() => []);
+  const logs = await db.logs().catch(() => []);
   return ["iPhone test results, issue #11", `iOS: ${store.ios || "not entered"}; installed: ${installed()}`, `Browser: ${navigator.userAgent}`,
-    `Persistent storage: ${await navigator.storage?.persisted?.()}; notifications: ${window.Notification ? Notification.permission : "unsupported"}; ${await showMarker()}`,
-    "", "Answers", ...rows, "", "Server", ...jobs.map(jobLine), "", "Log", ...logs.slice(-250).map(l => `${clock(l.at)} ${l.text}`)].join("\n");
+    `Persistent storage: ${await navigator.storage?.persisted?.()}; ${await showMarker()}`,
+    "", "Answers", ...rows, "", "Log", ...logs.slice(-250).map(l => `${clock(l.at)} ${l.text}`)].join("\n");
 }
-const jobLine = j => `${j.title} (${j.style}) due ${clock(j.due)}: ${j.sentAt ? `sent ${((j.sentAt - j.due) / 1000).toFixed(1)} s late, ${j.status}` : "waiting"}`;
 
 /* ---------- buttons ---------- */
 const copy = async (text, id, label) => { try { await navigator.clipboard.writeText(text); say(id, label); } catch { say(id, text); } };
-const SHORTCUT_URL = `webapp://${location.host}/?from=shortcut`;
-let scriptText = fetch("/widget-script.js").then(r => r.text()).then(t => (scriptText = t.replace("__APP__", location.host)));
+const APP = location.host + location.pathname.replace(/(index\.html)?$/, "").replace(/\/$/, "");
+const SHORTCUT_URL = `webapp://${APP}/?from=shortcut`;
+let scriptText = fetch("widget-script.js").then(r => r.text()).then(t => (scriptText = t.replace("__APP__", APP)));
 const ACTIONS = {
-  async allow() {
-    if (!window.Notification) return say("allow-out", "Not available here. Open the app from its Home Screen icon.");
-    const p = await Notification.requestPermission(); if (p === "granted") await subscription();
-    db.log("Notification permission: " + p); say("allow-out", p === "granted" ? "Allowed and subscribed." : "Permission: " + p);
-  },
   async persist() { const t = `Granted: ${await navigator.storage.persist()}`; db.log("Persistent storage " + t); say("persist-out", t); },
   exportJson: () => exportFile("json"), exportTxt: () => exportFile("txt"), pick: () => $("#file").click(),
   copyUrl: () => copy(SHORTCUT_URL, "url-out", "Copied: " + SHORTCUT_URL),
   copyScript: () => typeof scriptText === "string" ? copy(scriptText, "script-out", "Script copied.") : say("script-out", "Still loading, tap again."),
-  async jobs() { $("#jobs").textContent = (await api("jobs")).map(jobLine).join("\n") || "Nothing yet."; },
   async mark() { const v = clock(Date.now()); localStorage.setItem("marker", v); await db.set("marker", v); await showMarker(); },
   async share() { const text = reportText || await report(); if (!navigator.share) return ACTIONS.showReport(); await navigator.share({ text }); },
   async copyReport() { await copy(reportText || await report(), "report", "Copied."); },
@@ -218,21 +182,18 @@ for (const d of all("details")) d.addEventListener("toggle", () => { if (d.open 
 document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (reportText && b.dataset.do !== "share") refreshReport(); // the answer buttons have already saved
-  const { do: action, start, push, when, back } = b.dataset;
+  const { do: action, start, back } = b.dataset;
   try {
     if (action) await ACTIONS[action]();
     if (start) await startTimer(+start);
-    if (push) { const [ms, title] = WHEN[when](); say("push-out", "Scheduling…"); let text = `${push} is due ${clock(await schedule(push, ms, title + " " + push))}.`;
-      if (when === "day") text += ` declarative is due ${clock(await schedule("declarative", WHEN.dayLater()[0], title + " declarative"))}.`;
-      say("push-out", text); }
     if (back) {
       const n = (store.snapshot || 0) + 1; save("snapshot", n); db.log(`Sent snapshot ${n}, return by ${back}`); say("send-out", `Sent snapshot ${n} at ${clock(Date.now())}`);
       location.href = `scriptable:///run/WorkoutTest?back=${back}&data=${encodeURIComponent(JSON.stringify({ n, sent: Date.now() }))}`;
     }
   } catch (err) {
     if (err.name === "AbortError") return;
-    db.log(`${action || push || "Button"} failed: ${err.message}`);
-    const out = { allow: "allow-out", persist: "persist-out", exportJson: "file-out", exportTxt: "file-out" }[action] || (push ? "push-out" : "status"); say(out, "Failed: " + err.message);
+    db.log(`${action || "Button"} failed: ${err.message}`);
+    const out = { persist: "persist-out", exportJson: "file-out", exportTxt: "file-out" }[action] || "status"; say(out, "Failed: " + err.message);
   }
 });
 showMarker();
