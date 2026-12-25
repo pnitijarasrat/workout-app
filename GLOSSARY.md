@@ -52,5 +52,5 @@ A user-named habit, such as creatine, whey or eggs, due on chosen days at one or
 _Avoid_: Supplement, nutrition entry, meal
 
 **Checklist**:
-The reminders due today, each either ticked or not. Unticked ones lapse when the day ends.
+The reminders due today, with one row per reminder time, each either ticked or not. Unticked rows lapse when the day ends, at 3:00 am local time.
 _Avoid_: To-do list, food log
