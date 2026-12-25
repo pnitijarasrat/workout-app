@@ -139,3 +139,37 @@ test('the app opens on the workout while one is in progress', async ({ page }) =
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Checklist' })).toBeVisible()
 })
+
+test('a reminder being saved cannot be added twice by leaving the form and coming back', async ({ page }) => {
+  await openAt(page, '2026-01-02T18:00')
+  await tab(page, 'Checklist').click()
+  await page.getByRole('button', { name: 'Add reminder' }).click()
+  await page.getByLabel('Name').fill('Eggs')
+  // Another transaction kept busy makes the save wait.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('workout-app')
+        request.onsuccess = () => {
+          const store = request.result.transaction('reminders', 'readwrite').objectStore('reminders')
+          const keepBusy = () => {
+            if (!document.documentElement.dataset.release) store.count().onsuccess = keepBusy
+            else request.result.close()
+          }
+          keepBusy()
+          resolve()
+        }
+      }),
+  )
+  await page.getByRole('button', { name: 'Save' }).click()
+  await tab(page, 'Workout').click()
+  await tab(page, 'Checklist').click()
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await expect(page.getByLabel('Name')).toBeDisabled()
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.release = 'yes'
+  })
+  await expect(page.getByLabel('Name')).toBeHidden()
+  await expect(row(page, 'Eggs 08:00')).toHaveCount(1)
+})

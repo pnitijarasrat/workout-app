@@ -13,7 +13,7 @@ export type SavedReminder = {
 /** The id stays when the time is moved, so that ticks stay too. It is unique within the reminder. */
 type ReminderTime = { id: number; time: ClockTime }
 
-export const sameReminder = (a: SavedReminder, b: SavedReminder) => a.id === b.id && a.fromDay === b.fromDay
+export const sameReminderVersion = (a: SavedReminder, b: SavedReminder) => a.id === b.id && a.fromDay === b.fromDay
 
 /** One row ticked on one day. Without it, the row is unticked. */
 export type SavedTick = { day: Day; reminderId: string; timeId: number }
@@ -37,9 +37,9 @@ export type ChecklistRow = {
 export type ChecklistToShow = {
   day: Day
   /** How many rows there are, are ticked, and are due but not ticked. */
-  total: number
-  done: number
-  due: number
+  rowCount: number
+  tickedCount: number
+  dueCount: number
   /** The parts of the day that have rows. */
   groups: { name: string; rows: ChecklistRow[] }[]
 }
@@ -69,9 +69,9 @@ export function checklistToShow(saved: SavedData, now: Date, timeZone: string): 
 
   return {
     day,
-    total: rows.length,
-    done: rows.filter(({ ticked }) => ticked).length,
-    due: rows.filter(({ due, ticked }) => due && !ticked).length,
+    rowCount: rows.length,
+    tickedCount: rows.filter(({ ticked }) => ticked).length,
+    dueCount: rows.filter(({ due, ticked }) => due && !ticked).length,
     groups: partsOfDay
       .map(({ name }) => ({ name, rows: rows.filter(({ time }) => partOf(time) === name) }))
       .filter((group) => group.rows.length > 0),

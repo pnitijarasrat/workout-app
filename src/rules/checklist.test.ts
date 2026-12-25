@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import {
   addReminder,
+  allWeekdays,
   applyChange,
   checklistToShow,
   finishWorkout,
@@ -18,22 +19,14 @@ const zone = 'Asia/Bangkok'
 const at = (local: string) => new Date(`${local}+07:00`)
 const friday = at('2026-01-02T18:00:00')
 
-const everyDay: ReminderDraft['weekdays'] = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-]
-
 function add(saved: SavedData, draft: Partial<ReminderDraft>, now = friday) {
-  const full = { name: 'Creatine', weekdays: everyDay, times: ['08:00'], ...draft }
+  const full = { name: 'Creatine', weekdays: [...allWeekdays], times: ['08:00'], ...draft }
   return applyChange(saved, addReminder(full, now, zone))
 }
 
 const show = (saved: SavedData, now = friday) => checklistToShow(saved, now, zone)
+
+const rowsOf = (saved: SavedData, now = friday) => show(saved, now).groups.flatMap(({ rows }) => rows)
 
 const groups = (saved: SavedData, now = friday) =>
   show(saved, now).groups.map(({ name, rows }) => [name, rows.map((row) => `${row.time} ${row.name}`)])
@@ -67,8 +60,7 @@ test('a reminder does not show before the day it was added', () => {
 })
 
 const dueTimes = (saved: SavedData, now: Date) =>
-  show(saved, now)
-    .groups.flatMap(({ rows }) => rows)
+  rowsOf(saved, now)
     .filter(({ due }) => due)
     .map(({ time }) => time)
 
@@ -83,14 +75,12 @@ test('rows become due at their time, and a reminder added today is due for times
 
 /** Taps the row for a time, as shown at one moment and tapped at another. */
 function tap(saved: SavedData, time: string, now = friday, shownAt = now) {
-  const checklist = show(saved, shownAt)
-  const row = checklist.groups.flatMap(({ rows }) => rows).find((candidate) => candidate.time === time)!
-  return applyChange(saved, toggleRow(checklist, row, now, zone))
+  const row = rowsOf(saved, shownAt).find((candidate) => candidate.time === time)!
+  return applyChange(saved, toggleRow(show(saved, shownAt), row, now, zone))
 }
 
 const ticks = (saved: SavedData, now = friday) =>
-  show(saved, now)
-    .groups.flatMap(({ rows }) => rows)
+  rowsOf(saved, now)
     .map(({ time, ticked }) => [time, ticked])
 
 test('each row is ticked by itself, early or late, stays in place and can be unticked', () => {
@@ -124,16 +114,16 @@ test('a tap on a list whose day has just ended changes neither day', () => {
 
 test('the checklist counts its rows, those ticked, and those due but not ticked', () => {
   const counts = (saved: SavedData, now = friday) => {
-    const { total, done, due } = show(saved, now)
-    return { total, done, due }
+    const { rowCount, tickedCount, dueCount } = show(saved, now)
+    return [rowCount, tickedCount, dueCount]
   }
   let saved = add(noData, { times: ['08:00', '12:00', '19:00', '20:00'] })
-  expect(counts(noData)).toEqual({ total: 0, done: 0, due: 0 })
-  expect(counts(saved)).toEqual({ total: 4, done: 0, due: 2 })
+  expect(counts(noData)).toEqual([0, 0, 0])
+  expect(counts(saved)).toEqual([4, 0, 2])
 
   saved = tap(tap(saved, '08:00'), '19:00')
-  expect(counts(saved)).toEqual({ total: 4, done: 2, due: 1 })
-  expect(counts(saved, at('2026-01-02T20:00:00'))).toEqual({ total: 4, done: 2, due: 2 })
+  expect(counts(saved)).toEqual([4, 2, 1])
+  expect(counts(saved, at('2026-01-02T20:00:00'))).toEqual([4, 2, 2])
 })
 
 test.each([
@@ -143,7 +133,7 @@ test.each([
   [{ times: ['08:00', ''] }, 'Choose a time.'],
   [{ times: ['08:00', '19:00', '08:00'] }, 'Each time can be used only once.'],
 ])('a reminder with %o cannot be added', (draft, problem) => {
-  const full = { name: 'Creatine', weekdays: everyDay, times: ['08:00'], ...draft }
+  const full = { name: 'Creatine', weekdays: [...allWeekdays], times: ['08:00'], ...draft }
 
   expect(reminderProblem(full)).toBe(problem)
   expect(() => addReminder(full, friday, zone)).toThrow(problem)

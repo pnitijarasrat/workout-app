@@ -43,6 +43,8 @@ const setKey = ({ workoutId, exerciseId, number }: SavedSet): [string, string, n
   number,
 ]
 
+const tickKey = ({ day, reminderId, timeId }: SavedTick): [string, string, number] => [day, reminderId, timeId]
+
 /** Sets saved before targets had exact reps were shown the rep range, and before the plan could change it had 3 sets. */
 const upgradeSet = (set: SavedSet): SavedSet => ({
   ...set,
@@ -133,7 +135,7 @@ export function save(change: Change): Promise<void> {
         ...putAnswers.map((answer) => tx.objectStore('answers').put(answer)),
         putReminder && tx.objectStore('reminders').put(putReminder),
         putTick && tx.objectStore('ticks').put(putTick),
-        deleteTick && tx.objectStore('ticks').delete([deleteTick.day, deleteTick.reminderId, deleteTick.timeId]),
+        deleteTick && tx.objectStore('ticks').delete(tickKey(deleteTick)),
         rest && appState.put(rest, 'rest'),
         rest === null && appState.delete('rest'),
         settings && tx.objectStore('settings').put(settings, 'settings'),

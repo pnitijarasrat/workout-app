@@ -1,4 +1,4 @@
-import { sameReminder, sameTick, type SavedReminder, type SavedTick } from './checklist'
+import { sameReminderVersion, sameTick, type SavedReminder, type SavedTick } from './checklist'
 import { type Day, dayOf } from './day'
 import type { ExerciseId } from './exercises'
 import type { RepRange, WorkoutKey } from './plan'
@@ -101,7 +101,7 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
       !(putPlanChange && samePlace(other, putPlanChange) && other.changedAt === putPlanChange.changedAt),
   )
   const answers = saved.answers.filter((other) => !putAnswers.some((answer) => sameAnswer(answer, other)))
-  const reminders = saved.reminders.filter((other) => !(putReminder && sameReminder(other, putReminder)))
+  const reminders = saved.reminders.filter((other) => !(putReminder && sameReminderVersion(other, putReminder)))
   const ticks = saved.ticks.filter(
     (tick) => !(putTick && sameTick(tick, putTick)) && !(deleteTick && sameTick(tick, deleteTick)),
   )

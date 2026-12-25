@@ -8,6 +8,7 @@ import {
   changeReps,
   changeRestLength,
   changeWeight,
+  type ChecklistRow,
   checklistToShow,
   type Drafts,
   type Edit,
@@ -73,6 +74,7 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
   const [drafts, setDrafts] = useState<Drafts>({})
   const [leftId, setLeftId] = useState<string | null>(null)
   const [newReminder, setNewReminder] = useState<ReminderDraft | null>(null)
+  const [addingReminder, setAddingReminder] = useState(false)
 
   const workout = workoutToShow(saved, now, localTimeZone(), drafts, leftId)
   const checklist = checklistToShow(saved, now, localTimeZone())
@@ -126,8 +128,17 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
   }
 
   async function saveReminder(draft: ReminderDraft) {
-    const after = await act(() => addReminder(draft, new Date(), localTimeZone()))
+    // Read at the tap, as the save can wait for others.
+    const time = new Date()
+    setAddingReminder(true)
+    const after = await act(() => addReminder(draft, time, localTimeZone()))
+    setAddingReminder(false)
     if (after) setNewReminder(null)
+  }
+
+  function toggleReminder(row: ChecklistRow) {
+    const time = new Date()
+    void act(() => toggleRow(checklist, row, time, localTimeZone()))
   }
 
   function goTo(id: ExerciseId) {
@@ -158,9 +169,10 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
         ) : (
           <ChecklistScreen
             checklist={checklist}
-            onToggle={(row) => act(() => toggleRow(checklist, row, new Date(), localTimeZone()))}
+            onToggle={toggleReminder}
             draft={newReminder}
             onDraft={setNewReminder}
+            adding={addingReminder}
             onAdd={saveReminder}
           />
         )}
@@ -186,7 +198,7 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
       )}
       <nav>
         {tabs.map((name) => {
-          const due = name === 'Checklist' ? checklist.due : 0
+          const due = name === 'Checklist' ? checklist.dueCount : 0
           return (
             <button
               key={name}

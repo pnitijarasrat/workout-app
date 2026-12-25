@@ -7,6 +7,7 @@
   --ink-muted: #5d6763;
   --accent: #46685c;
   --rule: #dfe4e1;
+  --control: #7d8984;
 }
 
 * {
@@ -185,7 +186,7 @@ h2 {
   width: 26px;
   height: 26px;
   place-items: center;
-  border: 1.5px solid #7d8984;
+  border: 1.5px solid var(--control);
   border-radius: 5px;
   color: #fff;
   font-weight: 700;
@@ -236,7 +237,9 @@ h2 {
 .reminder-form {
   display: grid;
   gap: 14px;
+  min-width: 0;
   padding: 18px 20px;
+  border: 0;
   border-top: 1px solid var(--rule);
 }
 
@@ -245,7 +248,7 @@ h2 {
   min-width: 130px;
   min-height: 48px;
   padding: 0 12px;
-  border: 1px solid #7d8984;
+  border: 1px solid var(--control);
   border-radius: 5px;
   background: #fff;
   color: inherit;
@@ -280,7 +283,7 @@ h2 {
 .days button {
   flex: 1;
   height: 48px;
-  border: 1px solid #7d8984;
+  border: 1px solid var(--control);
   border-radius: 5px;
   text-align: center;
 }

@@ -7,18 +7,20 @@ type ChecklistScreenProps = {
   /** The reminder being added, or null when the form is closed. */
   draft: ReminderDraft | null
   onDraft: (draft: ReminderDraft | null) => void
-  onAdd: (draft: ReminderDraft) => Promise<void>
+  /** Whether the draft is being saved. */
+  adding: boolean
+  onAdd: (draft: ReminderDraft) => void
 }
 
 const newDraft: ReminderDraft = { name: '', weekdays: [...allWeekdays], times: ['08:00'] }
 
-export function ChecklistScreen({ checklist, onToggle, draft, onDraft, onAdd }: ChecklistScreenProps) {
-  const { groups, total, done } = checklist
+export function ChecklistScreen({ checklist, onToggle, draft, onDraft, adding, onAdd }: ChecklistScreenProps) {
+  const { groups, rowCount, tickedCount } = checklist
   return (
     <>
       <header>
         <h1>Checklist</h1>
-        <p>{total === 0 ? "Nothing on today's checklist" : `${done} of ${total} done today`}</p>
+        <p>{rowCount === 0 ? "Nothing on today's checklist" : `${tickedCount} of ${rowCount} done today`}</p>
       </header>
       {groups.map(({ name, rows }) => (
         <section key={name} aria-labelledby={`part-${name}`}>
@@ -32,6 +34,7 @@ export function ChecklistScreen({ checklist, onToggle, draft, onDraft, onAdd }: 
         <ReminderForm
           draft={draft}
           onChange={onDraft}
+          saving={adding}
           onSave={() => onAdd(draft)}
           onCancel={() => onDraft(null)}
         />
