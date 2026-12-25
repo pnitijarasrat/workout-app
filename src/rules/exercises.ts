@@ -220,9 +220,8 @@ const easierAlternatives: Partial<Record<ExerciseId, ExerciseId>> = {
   'one-leg-calf-raise': 'two-leg-calf-raise',
 }
 
-export function easierSwap(id: ExerciseId): Exercise | undefined {
-  const easier = easierAlternatives[id]
-  return easier && getExercise(easier)
+export function easierSwap(id: ExerciseId): ExerciseId | undefined {
+  return easierAlternatives[id]
 }
 
 export function swapAlternatives(id: ExerciseId): Exercise[] {

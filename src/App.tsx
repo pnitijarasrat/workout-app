@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import {
   addRest,
+  type Change,
   changeReps,
   changeRestLength,
   changeWeight,
   type Drafts,
+  type Edit,
+  editExercise,
   endRest,
   type ExerciseId,
   type ExerciseToShow,
@@ -16,6 +19,7 @@ import {
   type SavedData,
   setBeep,
   type SetToShow,
+  swapExercise,
   unlogSet,
   type WorkoutKey,
   workoutBefore,
@@ -77,15 +81,32 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
     const { id } = item.exercise
     if (set.logged) {
       // If this is the workout's only set, stay here rather than return to an ended workout.
-      setLeftId(workoutBefore(saved, workout.id))
+      const newLeftId = workoutBefore(saved, workout.id)
+      setLeftId(newLeftId)
       const after = await act((data) => unlogSet(data, workout, id, set.number))
-      if (after) setDrafts((current) => keepLogged(current, item, set))
+      if (after) {
+        setDrafts((current) => keepLogged(current, item, set))
+        keepOpen(after, item, newLeftId)
+      }
       return
     }
     prepareSound()
     const time = new Date()
     const after = await act((data) => logSet(data, workout, id, set.number, time, localTimeZone()))
     if (after) setOpenId(nextExercise(workoutToShow(after, now, localTimeZone(), {}, leftId), id) ?? id)
+  }
+
+  /** Keeps an exercise's place open, whichever exercise is there now. */
+  function keepOpen(after: SavedData, { exercise, place }: ExerciseToShow, left = leftId) {
+    const items = workoutToShow(after, new Date(), localTimeZone(), {}, left).supersets.flat()
+    const id = items.find((item) => item.place.originalId === place.originalId)?.exercise.id
+    if (id) setOpenId((current) => (current === exercise.id ? id : current))
+  }
+
+  async function changePlan(item: ExerciseToShow, action: (data: SavedData) => Change) {
+    const after = await act(action)
+    if (after) keepOpen(after, item)
+    return after !== null
   }
 
   function goTo(id: ExerciseId) {
@@ -106,6 +127,8 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
             onChangeWeight={(...change) => setDrafts((current) => changeWeight(current, ...change))}
             onChangeReps={(...change) => setDrafts((current) => changeReps(current, ...change))}
             onToggleSet={toggleSet}
+            onSwap={(item, id) => changePlan(item, (data) => swapExercise(data, item, id, new Date()))}
+            onEdit={(item, edit: Edit) => changePlan(item, (data) => editExercise(data, item, edit, new Date()))}
             onFinish={() => act((data) => finishWorkout(data, workout, new Date()))}
             onNext={() => setLeftId(workout.id)}
           />

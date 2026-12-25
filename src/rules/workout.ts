@@ -5,11 +5,12 @@ import { lastWorkout, type SavedData, type SavedSet, type Target } from './log'
 import {
   description,
   effortCue,
+  type Place,
   type PlannedExercise,
-  plan,
   type WorkoutKey,
   warmUp,
 } from './plan'
+import { type Edit, exercisesFor, latestPlan, planFor, sameRange } from './planChanges'
 import { type ExerciseTargets, targetsFor } from './progression'
 
 export type SetToShow = {
@@ -23,10 +24,15 @@ export type SetToShow = {
 }
 
 export type ExerciseToShow = {
+  place: Place
   exercise: Exercise
   sets: SetToShow[]
   /** Why the targets are what they are. */
   reason: string
+  /** What it can be swapped for, including the way back to the original. */
+  swaps: Exercise[]
+  /** A change to this place that starts next time, or null if there is none. */
+  nextTime: ({ exercise: Exercise } & Edit) | null
 }
 
 export type WorkoutToShow = {
@@ -69,6 +75,7 @@ export function workoutToShow(
   const day = current?.day ?? dayOf(now, timeZone)
   // Leaving out the current workout keeps its targets fixed while it is logged.
   const before = { ...saved, workouts: saved.workouts.filter(({ id }) => id !== current?.id) }
+  const latest = latestPlan(saved, key)
 
   return {
     id: current?.id ?? null,
@@ -79,10 +86,11 @@ export function workoutToShow(
     effortCue,
     status: !current ? 'not started' : current.endedAt === null ? 'in progress' : 'ended',
     next: other(key),
-    supersets: plan[key].map((superset) =>
-      superset.map((planned) =>
-        showExercise(planned, targetsFor(before, planned, day), logged, drafts[planned.exerciseId] ?? {}),
-      ),
+    supersets: planFor(saved, key, current?.id ?? null).map((superset, row) =>
+      superset.map((planned, column) => ({
+        ...showExercise(planned, targetsFor(before, planned, day), logged, drafts[planned.exerciseId] ?? {}),
+        ...showChanges(planned, latest[row]![column]!),
+      })),
     ),
   }
 }
@@ -92,7 +100,7 @@ function showExercise(
   targets: ExerciseTargets,
   logged: SavedSet[],
   drafts: Record<number, Draft>,
-): ExerciseToShow {
+): Pick<ExerciseToShow, 'exercise' | 'sets' | 'reason'> {
   const sets: SetToShow[] = []
   let carriedKg = targets.weightKg
   for (let number = 1; number <= setCount; number++) {
@@ -108,6 +116,22 @@ function showExercise(
     if (weightKg !== target.weightKg || weightKg !== targets.weightKg) carriedKg = weightKg
   }
   return { exercise: getExercise(exerciseId), sets, reason: targets.reason }
+}
+
+function showChanges(
+  now: PlannedExercise,
+  latest: PlannedExercise,
+): Pick<ExerciseToShow, 'place' | 'swaps' | 'nextTime'> {
+  const { place, exerciseId, setCount, repRange } = latest
+  const isNow =
+    now.exerciseId === exerciseId &&
+    now.setCount === setCount &&
+    sameRange(now.repRange, repRange)
+  return {
+    place,
+    swaps: exercisesFor(place).filter(({ id }) => id !== exerciseId),
+    nextTime: isNow ? null : { exercise: getExercise(exerciseId), setCount, repRange },
+  }
 }
 
 /** Moves a set's weight one step, and takes the later sets to the same weight. */

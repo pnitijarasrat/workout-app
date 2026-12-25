@@ -3,6 +3,7 @@ import {
   type Change,
   defaultSettings,
   type SavedData,
+  type SavedPlanChange,
   type SavedRest,
   type SavedSet,
   type SavedWorkout,
@@ -12,13 +13,14 @@ import {
 interface Schema extends DBSchema {
   workouts: { key: string; value: SavedWorkout }
   sets: { key: [string, string, number]; value: SavedSet }
+  planChanges: { key: [string, string, number]; value: SavedPlanChange }
   /** One record, under the key 'settings'. */
   settings: { key: 'settings'; value: Settings }
   /** Of this moment only, so never part of a backup. */
   appState: { key: 'rest'; value: SavedRest }
 }
 
-const everyStore = ['workouts', 'sets', 'settings', 'appState'] as const
+const everyStore = ['workouts', 'sets', 'planChanges', 'settings', 'appState'] as const
 
 const setKey = ({ workoutId, exerciseId, number }: SavedSet): [string, string, number] => [
   workoutId,
@@ -26,9 +28,10 @@ const setKey = ({ workoutId, exerciseId, number }: SavedSet): [string, string, n
   number,
 ]
 
-/** Sets saved before targets had exact reps were shown the rep range. */
-const withTargetReps = (set: SavedSet): SavedSet => ({
+/** Sets saved before targets had exact reps were shown the rep range, and before the plan could change it had 3 sets. */
+const inFull = (set: SavedSet): SavedSet => ({
   ...set,
+  setCount: set.setCount ?? 3,
   target: { ...set.target, reps: set.target.reps ?? null },
 })
 
@@ -36,7 +39,7 @@ let connection: Promise<IDBPDatabase<Schema>> | null = null
 
 /** Runs work on the open database. After a failure the next call reconnects, as iOS can drop a connection. */
 async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): Promise<T> {
-  connection ??= openDB<Schema>('workout-app', 2, {
+  connection ??= openDB<Schema>('workout-app', 3, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('workouts', { keyPath: 'id' })
@@ -45,6 +48,9 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
       if (oldVersion < 2) {
         db.createObjectStore('settings')
         db.createObjectStore('appState')
+      }
+      if (oldVersion < 3) {
+        db.createObjectStore('planChanges', { keyPath: ['workoutKey', 'originalId', 'changedAt'] })
       }
     },
   })
@@ -61,20 +67,27 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
 export function load(): Promise<SavedData> {
   return withDatabase(async (db) => {
     const tx = db.transaction(everyStore)
-    const [workouts, sets, settings, rest] = await Promise.all([
+    const [workouts, sets, planChanges, settings, rest] = await Promise.all([
       tx.objectStore('workouts').getAll(),
       tx.objectStore('sets').getAll(),
+      tx.objectStore('planChanges').getAll(),
       tx.objectStore('settings').get('settings'),
       tx.objectStore('appState').get('rest'),
       tx.done,
     ])
-    return { workouts, sets: sets.map(withTargetReps), rest: rest ?? null, settings: { ...defaultSettings, ...settings } }
+    return {
+      workouts,
+      sets: sets.map(inFull),
+      planChanges,
+      rest: rest ?? null,
+      settings: { ...defaultSettings, ...settings },
+    }
   })
 }
 
 /** Saves one action in full, or rejects having saved none of it. */
 export function save(change: Change): Promise<void> {
-  const { putWorkout, putSet, deleteWorkout, deleteSet, rest, settings } = change
+  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, rest, settings } = change
   return withDatabase(async (db) => {
     // Strict: resolves only once the data has reached the phone's storage.
     const tx = db.transaction(everyStore, 'readwrite', { durability: 'strict' })
@@ -87,6 +100,7 @@ export function save(change: Change): Promise<void> {
         putSet && sets.put(putSet),
         deleteWorkout && workouts.delete(deleteWorkout.id),
         deleteSet && sets.delete(setKey(deleteSet)),
+        putPlanChange && tx.objectStore('planChanges').put(putPlanChange),
         rest && appState.put(rest, 'rest'),
         rest === null && appState.delete('rest'),
         settings && tx.objectStore('settings').put(settings, 'settings'),

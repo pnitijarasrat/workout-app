@@ -3,7 +3,13 @@ import type { ExerciseId } from './exercises'
 /** The lowest and highest reps aimed for in an exercise's sets. */
 export type RepRange = { min: number; max: number }
 
+export type WorkoutKey = 'A' | 'B'
+
+/** A fixed position in the plan, named after the exercise the app ships there. */
+export type Place = { workoutKey: WorkoutKey; originalId: ExerciseId }
+
 export type PlannedExercise = {
+  place: Place
   exerciseId: ExerciseId
   setCount: number
   repRange: RepRange
@@ -11,25 +17,29 @@ export type PlannedExercise = {
 
 export type Superset = [PlannedExercise, PlannedExercise]
 
-const planned = (exerciseId: ExerciseId, min: number, max: number): PlannedExercise => ({
-  exerciseId,
-  setCount: 3,
-  repRange: { min, max },
-})
+const plannedIn =
+  (workoutKey: WorkoutKey) =>
+  (exerciseId: ExerciseId, min: number, max: number): PlannedExercise => ({
+    place: { workoutKey, originalId: exerciseId },
+    exerciseId,
+    setCount: 3,
+    repRange: { min, max },
+  })
 
-export type WorkoutKey = 'A' | 'B'
+const inA = plannedIn('A')
+const inB = plannedIn('B')
 
-/** The two workouts, which alternate. */
+/** The two workouts as shipped, which alternate. */
 export const plan: Record<WorkoutKey, Superset[]> = {
   A: [
-    [planned('goblet-squat', 10, 20), planned('lateral-raise', 12, 25)],
-    [planned('floor-press', 8, 15), planned('one-arm-row', 8, 15)],
-    [planned('romanian-deadlift', 8, 15), planned('curl', 10, 20)],
+    [inA('goblet-squat', 10, 20), inA('lateral-raise', 12, 25)],
+    [inA('floor-press', 8, 15), inA('one-arm-row', 8, 15)],
+    [inA('romanian-deadlift', 8, 15), inA('curl', 10, 20)],
   ],
   B: [
-    [planned('split-squat', 8, 15), planned('overhead-press', 8, 16)],
-    [planned('two-arm-bent-over-row', 8, 15), planned('push-up', 8, 25)],
-    [planned('romanian-deadlift', 8, 15), planned('one-leg-calf-raise', 12, 25)],
+    [inB('split-squat', 8, 15), inB('overhead-press', 8, 16)],
+    [inB('two-arm-bent-over-row', 8, 15), inB('push-up', 8, 25)],
+    [inB('romanian-deadlift', 8, 15), inB('one-leg-calf-raise', 12, 25)],
   ],
 }
 

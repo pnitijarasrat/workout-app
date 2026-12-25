@@ -1,6 +1,7 @@
 import { type Day, dayOf } from './day'
 import type { ExerciseId } from './exercises'
-import { plan, type RepRange, type WorkoutKey } from './plan'
+import type { RepRange, WorkoutKey } from './plan'
+import { planFor, samePlace, type SavedPlanChange } from './planChanges'
 import { restAfter, type SavedRest } from './rest'
 import { defaultSettings, type Settings } from './settings'
 import type { WorkoutToShow } from './workout'
@@ -34,18 +35,27 @@ export type SavedSet = {
   reps: number
   /** The target shown when the set was ticked. */
   target: Target
+  /** How many sets the exercise had in that workout. */
+  setCount: number
 }
 
 /** Everything the phone stores. */
 export type SavedData = {
   workouts: SavedWorkout[]
   sets: SavedSet[]
+  planChanges: SavedPlanChange[]
   /** Null when there is none. */
   rest: SavedRest | null
   settings: Settings
 }
 
-export const noData: SavedData = { workouts: [], sets: [], rest: null, settings: defaultSettings }
+export const noData: SavedData = {
+  workouts: [],
+  sets: [],
+  planChanges: [],
+  rest: null,
+  settings: defaultSettings,
+}
 
 /** What one action saves. All of it is saved, or none. */
 export type Change = {
@@ -53,6 +63,7 @@ export type Change = {
   putSet?: SavedSet
   deleteWorkout?: SavedWorkout
   deleteSet?: SavedSet
+  putPlanChange?: SavedPlanChange
   /** Null ends the rest. */
   rest?: SavedRest | null
   settings?: Settings
@@ -65,7 +76,7 @@ const sameSet = (a: SetKey, b: SetKey) =>
   a.workoutId === b.workoutId && a.exerciseId === b.exerciseId && a.number === b.number
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
-  const { putWorkout, putSet, deleteWorkout, deleteSet } = change
+  const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange } = change
   const { rest = saved.rest, settings = saved.settings } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
@@ -73,9 +84,14 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
   const sets = saved.sets.filter(
     (set) => !(putSet && sameSet(set, putSet)) && !(deleteSet && sameSet(set, deleteSet)),
   )
+  const planChanges = saved.planChanges.filter(
+    (other) =>
+      !(putPlanChange && samePlace(other, putPlanChange) && other.changedAt === putPlanChange.changedAt),
+  )
   if (putWorkout) workouts.push(putWorkout)
   if (putSet) sets.push(putSet)
-  return { workouts, sets, rest, settings }
+  if (putPlanChange) planChanges.push(putPlanChange)
+  return { workouts, sets, planChanges, rest, settings }
 }
 
 export function lastWorkout({ workouts }: Pick<SavedData, 'workouts'>): SavedWorkout | undefined {
@@ -111,11 +127,9 @@ export function logSet(
   now: Date,
   timeZone: string,
 ): Change {
-  const set = shown.supersets
-    .flat()
-    .find(({ exercise }) => exercise.id === exerciseId)
-    ?.sets.find((candidate) => candidate.number === number)
-  if (!set) throw new Error(`Workout ${shown.key} has no set ${number} of ${exerciseId}`)
+  const item = shown.supersets.flat().find(({ exercise }) => exercise.id === exerciseId)
+  const set = item?.sets.find((candidate) => candidate.number === number)
+  if (!item || !set) throw new Error(`Workout ${shown.key} has no set ${number} of ${exerciseId}`)
 
   const workout = startedWorkout(saved, shown) ?? {
     id: now.toISOString(),
@@ -125,7 +139,15 @@ export function logSet(
     endedAt: null,
   }
   const { weightKg, reps, target } = set
-  const putSet: SavedSet = { workoutId: workout.id, exerciseId, number, weightKg, reps, target }
+  const putSet: SavedSet = {
+    workoutId: workout.id,
+    exerciseId,
+    number,
+    weightKg,
+    reps,
+    target,
+    setCount: item.sets.length,
+  }
   const complete = everySetLogged(applyChange(saved, { putSet }), workout)
   return {
     putWorkout: { ...workout, endedAt: complete ? now.getTime() : null },
@@ -159,10 +181,10 @@ export function finishWorkout(saved: SavedData, shown: WorkoutToShow, now: Date)
   return workout ? { putWorkout: { ...workout, endedAt: now.getTime() }, rest: null } : {}
 }
 
-function everySetLogged({ sets }: SavedData, workout: SavedWorkout): boolean {
-  return plan[workout.key].flat().every(({ exerciseId, setCount }) =>
+function everySetLogged(saved: SavedData, workout: SavedWorkout): boolean {
+  return planFor(saved, workout.key, workout.id).flat().every(({ exerciseId, setCount }) =>
     Array.from({ length: setCount }, (_, index) => index + 1).every((number) =>
-      sets.some(
+      saved.sets.some(
         (set) =>
           set.workoutId === workout.id && set.exerciseId === exerciseId && set.number === number,
       ),

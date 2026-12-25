@@ -89,6 +89,7 @@ test('the first tick starts the workout and saves the set with the target shown'
       weightKg: 10,
       reps: 10,
       target: { weightKg: 10, reps: null, repRange: { min: 10, max: 20 } },
+      setCount: 3,
     },
   ])
   expect(show(saved).status).toBe('in progress')
