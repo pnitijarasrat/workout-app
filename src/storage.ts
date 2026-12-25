@@ -180,11 +180,12 @@ export function save(change: Change): Promise<void> {
   })
 }
 
-/** Asks the browser not to clear the data by itself. The app works either way. */
-export async function askForPersistentStorage(): Promise<void> {
+/** Asks the browser not to clear the data by itself, and resolves to whether it agreed. The app works either way. */
+export async function askForPersistentStorage(): Promise<boolean> {
   try {
-    if (!(await navigator.storage.persisted())) await navigator.storage.persist()
+    return (await navigator.storage.persisted()) || (await navigator.storage.persist())
   } catch {
     // Not supported here.
+    return false
   }
 }

@@ -9,6 +9,8 @@ export function useSavedData() {
   const [saved, setSaved] = useState<SavedData | null>(null)
   const [openFailed, setOpenFailed] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  /** Null until the phone answers. */
+  const [storageGranted, setStorageGranted] = useState<boolean | null>(null)
   const latest = useRef<SavedData | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
@@ -24,7 +26,7 @@ export function useSavedData() {
 
   useEffect(() => {
     void open()
-    void askForPersistentStorage()
+    void askForPersistentStorage().then(setStorageGranted)
   }, [open])
 
   /**
@@ -60,5 +62,5 @@ export function useSavedData() {
     [record],
   )
 
-  return { saved, openFailed, open, saveFailed, act, record }
+  return { saved, openFailed, open, saveFailed, storageGranted, act, record }
 }

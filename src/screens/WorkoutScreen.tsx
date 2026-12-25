@@ -4,11 +4,13 @@ import {
   type Edit,
   type ExerciseId,
   type ExerciseToShow,
+  type NextWorkoutToShow,
   type RepRange,
   type SetToShow,
   stallTimes,
   type WorkoutToShow,
 } from '../rules'
+import { formatDaysAway } from './formatDay'
 import { type OpenEditor, PlanEditor } from './PlanEditor'
 import { PromptNote } from './PromptNote'
 import { SetSteppers } from './SetSteppers'
@@ -28,6 +30,8 @@ type PlanActions = {
 
 type WorkoutScreenProps = SetActions & PlanActions & {
   workout: WorkoutToShow
+  /** Null while a workout is in progress. */
+  next: NextWorkoutToShow | null
   openId: ExerciseId | null
   /** Changes to bring the open exercise into view again. */
   scrollRequest: number
@@ -39,6 +43,7 @@ type WorkoutScreenProps = SetActions & PlanActions & {
 
 export function WorkoutScreen({
   workout,
+  next,
   openId,
   scrollRequest,
   onOpen,
@@ -52,6 +57,12 @@ export function WorkoutScreen({
       <header>
         <h1>{workout.name}</h1>
         <p>{workout.status === 'ended' ? 'Workout complete' : workout.description}</p>
+        {next && (
+          <p className="next">
+            Next: Workout {next.key} {formatDaysAway(next)}
+          </p>
+        )}
+        {next?.suggestRest && <p>A rest day between workouts is best, but you can train today.</p>}
         <p className="note">Warm-up: {workout.warmUp}</p>
         <p className="note">{workout.effortCue}</p>
       </header>

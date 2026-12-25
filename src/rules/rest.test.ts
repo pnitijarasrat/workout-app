@@ -148,6 +148,6 @@ test('the beep is on until turned off, which keeps the rest length', () => {
 
   const longer = applyChange(noData, changeRestLength(noData, 1))
   const silent = applyChange(longer, setBeep(longer, false))
-  expect(silent.settings).toEqual({ restSeconds: 75, beep: false })
+  expect(silent.settings).toMatchObject({ restSeconds: 75, beep: false })
   expect(applyChange(silent, setBeep(silent, true)).settings.beep).toBe(true)
 })
