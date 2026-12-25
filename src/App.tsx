@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import {
+  addRest,
   changeReps,
+  changeRestLength,
   changeWeight,
   type Drafts,
+  endRest,
   type ExerciseId,
   type ExerciseToShow,
   finishWorkout,
   keepLogged,
   logSet,
   nextExercise,
+  restToShow,
   type SavedData,
+  setBeep,
   type SetToShow,
   unlogSet,
   type WorkoutKey,
@@ -17,9 +22,13 @@ import {
   workoutToShow,
 } from './rules'
 import { ChecklistScreen } from './screens/ChecklistScreen'
+import { RestBar } from './screens/RestBar'
 import { WorkoutScreen } from './screens/WorkoutScreen'
+import { prepareSound } from './sound'
 import { useNow } from './useNow'
+import { useRestBeep } from './useRestBeep'
 import { useSavedData } from './useSavedData'
+import { useScreenOn } from './useScreenOn'
 
 const tabs = ['Workout', 'Checklist'] as const
 
@@ -44,14 +53,18 @@ export function App() {
 type TabsProps = { saved: SavedData } & Pick<ReturnType<typeof useSavedData>, 'saveFailed' | 'act'>
 
 function Tabs({ saved, saveFailed, act }: TabsProps) {
-  const now = useNow()
+  const now = useNow(saved.rest && saved.rest.endsAt > Date.now() ? 250 : 10_000)
   const [tab, setTab] = useState<(typeof tabs)[number]>('Workout')
   // Kept here so they survive a visit to the checklist.
   const [openId, setOpenId] = useState<ExerciseId | null>(null)
+  const [scrollRequest, setScrollRequest] = useState(0)
   const [drafts, setDrafts] = useState<Drafts>({})
   const [leftId, setLeftId] = useState<string | null>(null)
 
   const workout = workoutToShow(saved, now, localTimeZone(), drafts, leftId)
+  const rest = restToShow(saved, workout, now)
+  useRestBeep(rest && saved.rest, saved.settings.beep)
+  useScreenOn(workout.status === 'in progress')
 
   const [shownKey, setShownKey] = useState<WorkoutKey>(workout.key)
   if (workout.key !== shownKey) {
@@ -69,9 +82,16 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
       if (after) setDrafts((current) => keepLogged(current, item, set))
       return
     }
+    prepareSound()
     const time = new Date()
     const after = await act((data) => logSet(data, workout, id, set.number, time, localTimeZone()))
     if (after) setOpenId(nextExercise(workoutToShow(after, now, localTimeZone(), {}, leftId), id) ?? id)
+  }
+
+  function goTo(id: ExerciseId) {
+    setTab('Workout')
+    setOpenId(id)
+    setScrollRequest((count) => count + 1)
   }
 
   return (
@@ -81,6 +101,7 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
           <WorkoutScreen
             workout={workout}
             openId={openId}
+            scrollRequest={scrollRequest}
             onOpen={setOpenId}
             onChangeWeight={(...change) => setDrafts((current) => changeWeight(current, ...change))}
             onChangeReps={(...change) => setDrafts((current) => changeReps(current, ...change))}
@@ -96,6 +117,20 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
         <p className="save-failed" role="alert">
           Couldn't save. Try again.
         </p>
+      )}
+      {rest && (
+        <RestBar
+          rest={rest}
+          settings={saved.settings}
+          onAdd={() => act((data) => addRest(data, new Date()))}
+          onEnd={() => act(endRest)}
+          onGoTo={goTo}
+          onChangeLength={(step) => act((data) => changeRestLength(data, step))}
+          onSetBeep={(beep) => {
+            prepareSound()
+            void act((data) => setBeep(data, beep))
+          }}
+        />
       )}
       <nav>
         {tabs.map((name) => (

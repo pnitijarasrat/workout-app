@@ -1,6 +1,8 @@
 import { type Day, dayOf } from './day'
 import type { ExerciseId } from './exercises'
 import { plan, type RepRange, type WorkoutKey } from './plan'
+import { restAfter, type SavedRest } from './rest'
+import { defaultSettings, type Settings } from './settings'
 import type { WorkoutToShow } from './workout'
 
 /** The weight and reps proposed for a set before it is performed. */
@@ -33,9 +35,15 @@ export type SavedSet = {
 }
 
 /** Everything the phone stores. */
-export type SavedData = { workouts: SavedWorkout[]; sets: SavedSet[] }
+export type SavedData = {
+  workouts: SavedWorkout[]
+  sets: SavedSet[]
+  /** Null when there is none. */
+  rest: SavedRest | null
+  settings: Settings
+}
 
-export const noData: SavedData = { workouts: [], sets: [] }
+export const noData: SavedData = { workouts: [], sets: [], rest: null, settings: defaultSettings }
 
 /** What one action saves. All of it is saved, or none. */
 export type Change = {
@@ -43,13 +51,20 @@ export type Change = {
   putSet?: SavedSet
   deleteWorkout?: SavedWorkout
   deleteSet?: SavedSet
+  /** Null ends the rest. */
+  rest?: SavedRest | null
+  settings?: Settings
 }
 
-const sameSet = (a: SavedSet, b: SavedSet) =>
+/** What identifies a set. */
+export type SetKey = Pick<SavedSet, 'workoutId' | 'exerciseId' | 'number'>
+
+const sameSet = (a: SetKey, b: SetKey) =>
   a.workoutId === b.workoutId && a.exerciseId === b.exerciseId && a.number === b.number
 
 export function applyChange(saved: SavedData, change: Change): SavedData {
   const { putWorkout, putSet, deleteWorkout, deleteSet } = change
+  const { rest = saved.rest, settings = saved.settings } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
   )
@@ -58,10 +73,10 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
   )
   if (putWorkout) workouts.push(putWorkout)
   if (putSet) sets.push(putSet)
-  return { workouts, sets }
+  return { workouts, sets, rest, settings }
 }
 
-export function lastWorkout({ workouts }: SavedData): SavedWorkout | undefined {
+export function lastWorkout({ workouts }: Pick<SavedData, 'workouts'>): SavedWorkout | undefined {
   return workouts.reduce<SavedWorkout | undefined>(
     (last, workout) => (last && last.startedAt > workout.startedAt ? last : workout),
     undefined,
@@ -69,8 +84,8 @@ export function lastWorkout({ workouts }: SavedData): SavedWorkout | undefined {
 }
 
 /** The id of the last workout other than the given one. */
-export function workoutBefore({ workouts, sets }: SavedData, id: string | null): string | null {
-  return lastWorkout({ workouts: workouts.filter((workout) => workout.id !== id), sets })?.id ?? null
+export function workoutBefore({ workouts }: SavedData, id: string | null): string | null {
+  return lastWorkout({ workouts: workouts.filter((workout) => workout.id !== id) })?.id ?? null
 }
 
 /**
@@ -82,7 +97,10 @@ function startedWorkout(saved: SavedData, shown: WorkoutToShow): SavedWorkout | 
   return last?.key === shown.key ? last : undefined
 }
 
-/** Ticks a set as shown, starting the workout if this is its first. */
+/**
+ * Ticks a set as shown, starting the workout if this is its first. A full rest
+ * starts too, unless no sets are left.
+ */
 export function logSet(
   saved: SavedData,
   shown: WorkoutToShow,
@@ -107,10 +125,17 @@ export function logSet(
   const { weightKg, reps, target } = set
   const putSet: SavedSet = { workoutId: workout.id, exerciseId, number, weightKg, reps, target }
   const complete = everySetLogged(applyChange(saved, { putSet }), workout)
-  return { putWorkout: { ...workout, endedAt: complete ? now.getTime() : null }, putSet }
+  return {
+    putWorkout: { ...workout, endedAt: complete ? now.getTime() : null },
+    putSet,
+    rest: complete ? null : restAfter(putSet, saved.settings, now),
+  }
 }
 
-/** Unticks a set, which reopens an ended workout. With no sets left, the workout never started. */
+/**
+ * Unticks a set, which reopens an ended workout and cancels the rest if this set
+ * started it. With no sets left, the workout never started.
+ */
 export function unlogSet(
   saved: SavedData,
   shown: WorkoutToShow,
@@ -121,14 +146,15 @@ export function unlogSet(
   const sets = saved.sets.filter(({ workoutId }) => workoutId === workout?.id)
   const deleteSet = sets.find((set) => set.exerciseId === exerciseId && set.number === number)
   if (!workout || !deleteSet) return {}
+  const rest = saved.rest && sameSet(saved.rest.after, deleteSet) ? null : saved.rest
   return sets.length === 1
-    ? { deleteSet, deleteWorkout: workout }
-    : { deleteSet, putWorkout: { ...workout, endedAt: null } }
+    ? { deleteSet, deleteWorkout: workout, rest }
+    : { deleteSet, putWorkout: { ...workout, endedAt: null }, rest }
 }
 
 export function finishWorkout(saved: SavedData, shown: WorkoutToShow, now: Date): Change {
   const workout = startedWorkout(saved, shown)
-  return workout ? { putWorkout: { ...workout, endedAt: now.getTime() } } : {}
+  return workout ? { putWorkout: { ...workout, endedAt: now.getTime() }, rest: null } : {}
 }
 
 function everySetLogged({ sets }: SavedData, workout: SavedWorkout): boolean {

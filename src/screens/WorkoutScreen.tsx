@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ExerciseId, ExerciseToShow, RepRange, SetToShow, WorkoutToShow } from '../rules'
+import { Stepper } from './Stepper'
 
 type SetActions = {
   onChangeWeight: (item: ExerciseToShow, number: number, step: 1 | -1) => void
@@ -10,6 +11,8 @@ type SetActions = {
 type WorkoutScreenProps = SetActions & {
   workout: WorkoutToShow
   openId: ExerciseId | null
+  /** Changes to bring the open exercise into view again. */
+  scrollRequest: number
   onOpen: (id: ExerciseId | null) => void
   onFinish: () => void
   onNext: () => void
@@ -18,6 +21,7 @@ type WorkoutScreenProps = SetActions & {
 export function WorkoutScreen({
   workout,
   openId,
+  scrollRequest,
   onOpen,
   onFinish,
   onNext,
@@ -42,6 +46,7 @@ export function WorkoutScreen({
                 key={id}
                 item={item}
                 open={open}
+                scrollRequest={scrollRequest}
                 onToggle={() => onOpen(open ? null : id)}
                 {...setActions}
               />
@@ -63,16 +68,21 @@ export function WorkoutScreen({
   )
 }
 
-type ExerciseRowProps = SetActions & { item: ExerciseToShow; open: boolean; onToggle: () => void }
+type ExerciseRowProps = SetActions & {
+  item: ExerciseToShow
+  open: boolean
+  scrollRequest: number
+  onToggle: () => void
+}
 
-function ExerciseRow({ item, open, onToggle, ...setActions }: ExerciseRowProps) {
+function ExerciseRow({ item, open, scrollRequest, onToggle, ...setActions }: ExerciseRowProps) {
   const { exercise, sets } = item
   const row = useRef<HTMLDivElement>(null)
 
-  // A tick can open an exercise that is off screen.
+  // A tick or the rest bar can lead to an exercise that is off screen.
   useEffect(() => {
     if (open) row.current?.scrollIntoView({ block: 'nearest' })
-  }, [open])
+  }, [open, scrollRequest])
 
   return (
     <div className="exercise" ref={row}>
@@ -134,36 +144,6 @@ function SetRow({ item, set, onChangeWeight, onChangeReps, onToggleSet }: SetRow
         <span>{logged && '✓'}</span>
       </button>
     </li>
-  )
-}
-
-type StepperProps = {
-  value: number
-  unit: string
-  less: string
-  more: string
-  /** A logged set must be unticked before it can change. */
-  fixed: boolean
-  onStep: (step: 1 | -1) => void
-}
-
-function Stepper({ value, unit, less, more, fixed, onStep }: StepperProps) {
-  return (
-    <div className="stepper">
-      {!fixed && (
-        <button type="button" aria-label={less} onClick={() => onStep(-1)}>
-          −
-        </button>
-      )}
-      <span className="value">
-        {value} <small>{unit}</small>
-      </span>
-      {!fixed && (
-        <button type="button" aria-label={more} onClick={() => onStep(1)}>
-          +
-        </button>
-      )}
-    </div>
   )
 }
 

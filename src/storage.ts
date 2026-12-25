@@ -1,10 +1,24 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
-import type { Change, SavedData, SavedSet, SavedWorkout } from './rules'
+import {
+  type Change,
+  defaultSettings,
+  type SavedData,
+  type SavedRest,
+  type SavedSet,
+  type SavedWorkout,
+  type Settings,
+} from './rules'
 
 interface Schema extends DBSchema {
   workouts: { key: string; value: SavedWorkout }
   sets: { key: [string, string, number]; value: SavedSet }
+  /** One record, under the key 'settings'. */
+  settings: { key: 'settings'; value: Settings }
+  /** Of this moment only, so never part of a backup. */
+  appState: { key: 'rest'; value: SavedRest }
 }
+
+const everyStore = ['workouts', 'sets', 'settings', 'appState'] as const
 
 const setKey = ({ workoutId, exerciseId, number }: SavedSet): [string, string, number] => [
   workoutId,
@@ -16,10 +30,16 @@ let connection: Promise<IDBPDatabase<Schema>> | null = null
 
 /** Runs work on the open database. After a failure the next call reconnects, as iOS can drop a connection. */
 async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): Promise<T> {
-  connection ??= openDB<Schema>('workout-app', 1, {
-    upgrade(db) {
-      db.createObjectStore('workouts', { keyPath: 'id' })
-      db.createObjectStore('sets', { keyPath: ['workoutId', 'exerciseId', 'number'] })
+  connection ??= openDB<Schema>('workout-app', 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('workouts', { keyPath: 'id' })
+        db.createObjectStore('sets', { keyPath: ['workoutId', 'exerciseId', 'number'] })
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore('settings')
+        db.createObjectStore('appState')
+      }
     },
   })
   const opened = connection
@@ -34,29 +54,36 @@ async function withDatabase<T>(work: (db: IDBPDatabase<Schema>) => Promise<T>): 
 
 export function load(): Promise<SavedData> {
   return withDatabase(async (db) => {
-    const tx = db.transaction(['workouts', 'sets'])
-    const [workouts, sets] = await Promise.all([
+    const tx = db.transaction(everyStore)
+    const [workouts, sets, settings, rest] = await Promise.all([
       tx.objectStore('workouts').getAll(),
       tx.objectStore('sets').getAll(),
+      tx.objectStore('settings').get('settings'),
+      tx.objectStore('appState').get('rest'),
       tx.done,
     ])
-    return { workouts, sets }
+    return { workouts, sets, rest: rest ?? null, settings: { ...defaultSettings, ...settings } }
   })
 }
 
 /** Saves one action in full, or rejects having saved none of it. */
-export function save({ putWorkout, putSet, deleteWorkout, deleteSet }: Change): Promise<void> {
+export function save(change: Change): Promise<void> {
+  const { putWorkout, putSet, deleteWorkout, deleteSet, rest, settings } = change
   return withDatabase(async (db) => {
     // Strict: resolves only once the data has reached the phone's storage.
-    const tx = db.transaction(['workouts', 'sets'], 'readwrite', { durability: 'strict' })
+    const tx = db.transaction(everyStore, 'readwrite', { durability: 'strict' })
     const workouts = tx.objectStore('workouts')
     const sets = tx.objectStore('sets')
+    const appState = tx.objectStore('appState')
     try {
       await Promise.all([
         putWorkout && workouts.put(putWorkout),
         putSet && sets.put(putSet),
         deleteWorkout && workouts.delete(deleteWorkout.id),
         deleteSet && sets.delete(setKey(deleteSet)),
+        rest && appState.put(rest, 'rest'),
+        rest === null && appState.delete('rest'),
+        settings && tx.objectStore('settings').put(settings, 'settings'),
       ])
     } catch (error) {
       tx.done.catch(() => {})
