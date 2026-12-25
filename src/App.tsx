@@ -10,9 +10,12 @@ import {
   changeWeight,
   type ChecklistRow,
   checklistToShow,
+  deleteReminder,
   type Drafts,
   type Edit,
+  editableReminders,
   editExercise,
+  editReminder,
   endRest,
   type ExerciseId,
   type ExerciseToShow,
@@ -22,9 +25,9 @@ import {
   logSet,
   nextExercise,
   openingTab,
-  type ReminderDraft,
   restToShow,
   type SavedData,
+  seeTimeZone,
   setBeep,
   type SetToShow,
   swapExercise,
@@ -36,7 +39,7 @@ import {
   workoutBefore,
   workoutToShow,
 } from './rules'
-import { ChecklistScreen } from './screens/ChecklistScreen'
+import { ChecklistScreen, type OpenReminder } from './screens/ChecklistScreen'
 import { RestBar } from './screens/RestBar'
 import { WorkoutScreen } from './screens/WorkoutScreen'
 import { prepareSound } from './sound'
@@ -44,11 +47,12 @@ import { useNow } from './useNow'
 import { useRestBeep } from './useRestBeep'
 import { useSavedData } from './useSavedData'
 import { useScreenOn } from './useScreenOn'
+import { useTimeZoneRecord } from './useTimeZoneRecord'
 
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function App() {
-  const { saved, openFailed, open, saveFailed, act } = useSavedData()
+  const { saved, openFailed, open, saveFailed, act, record } = useSavedData()
 
   if (openFailed) {
     return (
@@ -60,12 +64,12 @@ export function App() {
       </div>
     )
   }
-  return saved && <Tabs saved={saved} saveFailed={saveFailed} act={act} />
+  return saved && <Tabs saved={saved} saveFailed={saveFailed} act={act} record={record} />
 }
 
-type TabsProps = { saved: SavedData } & Pick<ReturnType<typeof useSavedData>, 'saveFailed' | 'act'>
+type TabsProps = { saved: SavedData } & Pick<ReturnType<typeof useSavedData>, 'saveFailed' | 'act' | 'record'>
 
-function Tabs({ saved, saveFailed, act }: TabsProps) {
+function Tabs({ saved, saveFailed, act, record }: TabsProps) {
   const now = useNow(saved.rest && saved.rest.endsAt > Date.now() ? 250 : 10_000)
   const [tab, setTab] = useState<Tab>(() => openingTab(saved, now, localTimeZone()))
   // Kept here so they survive a visit to the other tab.
@@ -73,11 +77,17 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
   const [scrollRequest, setScrollRequest] = useState(0)
   const [drafts, setDrafts] = useState<Drafts>({})
   const [leftId, setLeftId] = useState<string | null>(null)
-  const [newReminder, setNewReminder] = useState<ReminderDraft | null>(null)
-  const [addingReminder, setAddingReminder] = useState(false)
+  const [openReminder, setOpenReminder] = useState<OpenReminder | null>(null)
+  const [savingReminder, setSavingReminder] = useState(false)
 
   const workout = workoutToShow(saved, now, localTimeZone(), drafts, leftId)
   const checklist = checklistToShow(saved, now, localTimeZone())
+  useTimeZoneRecord(checklist.day, localTimeZone(), () => {
+    const time = new Date()
+    const timeZone = localTimeZone()
+    // Not shown if it fails, as it is nothing the user did. The next return tries again.
+    void record((data) => seeTimeZone(data, time, timeZone))
+  })
   const rest = restToShow(saved, workout, now)
   useRestBeep(rest && saved.rest, saved.settings.beep)
   useScreenOn(workout.status === 'in progress')
@@ -127,14 +137,20 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
     if (after && choice === 'lighter') setDrafts((current) => ({ ...current, [item.exercise.id]: {} }))
   }
 
-  async function saveReminder(draft: ReminderDraft) {
+  async function changeReminder(action: (data: SavedData, time: Date, timeZone: string) => Change) {
     // Read at the tap, as the save can wait for others.
     const time = new Date()
-    setAddingReminder(true)
-    const after = await act(() => addReminder(draft, time, localTimeZone()))
-    setAddingReminder(false)
-    if (after) setNewReminder(null)
+    const timeZone = localTimeZone()
+    setSavingReminder(true)
+    const after = await act((data) => action(data, time, timeZone))
+    setSavingReminder(false)
+    if (after) setOpenReminder(null)
   }
+
+  const saveReminder = ({ id, draft }: OpenReminder) =>
+    changeReminder((data, time, timeZone) =>
+      id === null ? addReminder(draft, time, timeZone) : editReminder(data, id, draft, time, timeZone),
+    )
 
   function toggleReminder(row: ChecklistRow) {
     const time = new Date()
@@ -170,10 +186,12 @@ function Tabs({ saved, saveFailed, act }: TabsProps) {
           <ChecklistScreen
             checklist={checklist}
             onToggle={toggleReminder}
-            draft={newReminder}
-            onDraft={setNewReminder}
-            adding={addingReminder}
-            onAdd={saveReminder}
+            reminders={editableReminders(saved, now, localTimeZone())}
+            open={openReminder}
+            onOpen={setOpenReminder}
+            saving={savingReminder}
+            onSave={saveReminder}
+            onDelete={(id) => changeReminder((data, time, timeZone) => deleteReminder(data, id, time, timeZone))}
           />
         )}
       </main>

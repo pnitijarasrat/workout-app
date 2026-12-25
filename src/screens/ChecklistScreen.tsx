@@ -1,20 +1,44 @@
-import { allWeekdays, type ChecklistRow, type ChecklistToShow, type ReminderDraft } from '../rules'
+import { useEffect, useRef, useState } from 'react'
+import {
+  allWeekdays,
+  type ChecklistRow,
+  type ChecklistToShow,
+  type EditableReminder,
+  type ReminderDraft,
+} from '../rules'
 import { ReminderForm } from './ReminderForm'
+
+/** The reminder in the form. The id is null for a new one. */
+export type OpenReminder = { id: string | null; draft: ReminderDraft }
 
 type ChecklistScreenProps = {
   checklist: ChecklistToShow
   onToggle: (row: ChecklistRow) => void
-  /** The reminder being added, or null when the form is closed. */
-  draft: ReminderDraft | null
-  onDraft: (draft: ReminderDraft | null) => void
-  /** Whether the draft is being saved. */
-  adding: boolean
-  onAdd: (draft: ReminderDraft) => void
+  /** Every reminder, due today or not. */
+  reminders: EditableReminder[]
+  /** Null when the form is closed. */
+  open: OpenReminder | null
+  onOpen: (open: OpenReminder | null) => void
+  /** Whether the open reminder is being saved or deleted. */
+  saving: boolean
+  onSave: (open: OpenReminder) => void
+  onDelete: (id: string) => void
 }
 
-const newDraft: ReminderDraft = { name: '', weekdays: [...allWeekdays], times: ['08:00'] }
+const newDraft: ReminderDraft = { name: '', weekdays: [...allWeekdays], times: [{ id: null, time: '08:00' }] }
 
-export function ChecklistScreen({ checklist, onToggle, draft, onDraft, adding, onAdd }: ChecklistScreenProps) {
+export function ChecklistScreen({
+  checklist,
+  onToggle,
+  reminders,
+  open,
+  onOpen,
+  saving,
+  onSave,
+  onDelete,
+}: ChecklistScreenProps) {
+  const edited = reminders.find(({ id }) => id === open?.id) ?? null
+  const [choosing, setChoosing] = useState(false)
   const { groups, rowCount, tickedCount } = checklist
   return (
     <>
@@ -30,18 +54,35 @@ export function ChecklistScreen({ checklist, onToggle, draft, onDraft, adding, o
           ))}
         </section>
       ))}
-      {draft ? (
+      {open ? (
         <ReminderForm
-          draft={draft}
-          onChange={onDraft}
-          saving={adding}
-          onSave={() => onAdd(draft)}
-          onCancel={() => onDraft(null)}
+          existing={edited && { name: edited.draft.name, onDelete: () => onDelete(edited.id) }}
+          draft={open.draft}
+          onChange={(draft) => onOpen({ ...open, draft })}
+          saving={saving}
+          onSave={() => onSave(open)}
+          onCancel={() => onOpen(null)}
+        />
+      ) : choosing ? (
+        <ReminderChoice
+          reminders={reminders}
+          onChoose={(reminder) => {
+            setChoosing(false)
+            onOpen(reminder)
+          }}
+          onCancel={() => setChoosing(false)}
         />
       ) : (
-        <button type="button" className="action" onClick={() => onDraft(newDraft)}>
-          Add reminder
-        </button>
+        <>
+          <button type="button" className="action" onClick={() => onOpen({ id: null, draft: newDraft })}>
+            Add reminder
+          </button>
+          {reminders.length > 0 && (
+            <button type="button" className="action" onClick={() => setChoosing(true)}>
+              Edit reminders
+            </button>
+          )}
+        </>
       )}
     </>
   )
@@ -62,5 +103,43 @@ function ReminderRow({ row, onToggle }: { row: ChecklistRow; onToggle: () => voi
         <span>{ticked && '✓'}</span>
       </span>
     </button>
+  )
+}
+
+type ReminderChoiceProps = {
+  reminders: EditableReminder[]
+  onChoose: (reminder: EditableReminder) => void
+  onCancel: () => void
+}
+
+/** Lists every reminder, as one that isn't due today has no row above. */
+function ReminderChoice({ reminders, onChoose, onCancel }: ReminderChoiceProps) {
+  const list = useRef<HTMLElement>(null)
+
+  // It opens below the rows, which can be off screen.
+  useEffect(() => {
+    list.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+
+  return (
+    <section ref={list} className="choices" aria-labelledby="edit-reminders">
+      <h2 id="edit-reminders">Edit reminders</h2>
+      {reminders.map((reminder) => {
+        const { name, weekdays, times } = reminder.draft
+        return (
+          <button key={reminder.id} type="button" onClick={() => onChoose(reminder)}>
+            {name}{' '}
+            <small>
+              {weekdays.length === allWeekdays.length ? 'Every day' : weekdays.map((day) => day.slice(0, 3)).join(', ')}
+              {' · '}
+              {times.map(({ time }) => time).join(', ')}
+            </small>
+          </button>
+        )
+      })}
+      <button type="button" className="setting-button" onClick={onCancel}>
+        Cancel
+      </button>
+    </section>
   )
 }

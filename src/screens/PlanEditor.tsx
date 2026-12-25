@@ -54,7 +54,7 @@ export function PlanEditor({ item, open, onOpen, onSwap, onEdit }: PlanEditorPro
         </div>
       )}
       {open === 'swap' && (
-        <div className="swaps" ref={panel} role="group" aria-label={`Swap ${exercise.name}`}>
+        <div className="choices" ref={panel} role="group" aria-label={`Swap ${exercise.name}`}>
           {swaps.map(({ id, name }) => (
             <button
               key={id}
