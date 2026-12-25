@@ -144,6 +144,32 @@ test('bodyweight sets show only reps, and a whole workout leads to the other one
   await expect(page.getByRole('button', { name: 'More weight' })).toHaveCount(0)
 })
 
+test('the next time, an exercise shows higher targets and why', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-02T18:00:00') })
+  await page.goto('./')
+  const squat = page.getByRole('button', { name: /Goblet squat/ })
+  await squat.click()
+  await expect(page.getByText('First time: aim for 10-20 reps on every set.')).toBeVisible()
+  await setRow(page, 'Goblet squat', 1).getByRole('button', { name: 'More reps' }).click()
+  for (const number of [1, 2, 3]) {
+    await setBox(page, 'Goblet squat', number).click()
+    await expect(page.getByRole('list', { name: 'Lateral raise sets' })).toBeVisible()
+    await squat.click()
+  }
+  await page.getByRole('button', { name: 'Finish workout' }).click()
+  await page.getByRole('button', { name: 'Go to Workout B' }).click()
+  await page.getByRole('button', { name: /Split squat/ }).click()
+  await page.clock.fastForward(1000)
+  await setBox(page, 'Split squat', 1).click()
+  await page.getByRole('button', { name: 'Finish workout' }).click()
+  await page.getByRole('button', { name: 'Go to Workout A' }).click()
+
+  await expect(squat).toContainText('12/11/11, 10 kg')
+  await squat.click()
+  await expect(page.getByText('One more rep than last time.')).toBeVisible()
+  await expect(setRow(page, 'Goblet squat', 1)).toContainText('12 reps')
+})
+
 test('a forgotten workout ends at 3:00 am while the app stays open', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-02T23:00:00') })
   await page.goto('./')

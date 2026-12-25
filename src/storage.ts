@@ -26,6 +26,12 @@ const setKey = ({ workoutId, exerciseId, number }: SavedSet): [string, string, n
   number,
 ]
 
+/** Sets saved before targets had exact reps were shown the rep range. */
+const withTargetReps = (set: SavedSet): SavedSet => ({
+  ...set,
+  target: { ...set.target, reps: set.target.reps ?? null },
+})
+
 let connection: Promise<IDBPDatabase<Schema>> | null = null
 
 /** Runs work on the open database. After a failure the next call reconnects, as iOS can drop a connection. */
@@ -62,7 +68,7 @@ export function load(): Promise<SavedData> {
       tx.objectStore('appState').get('rest'),
       tx.done,
     ])
-    return { workouts, sets, rest: rest ?? null, settings: { ...defaultSettings, ...settings } }
+    return { workouts, sets: sets.map(withTargetReps), rest: rest ?? null, settings: { ...defaultSettings, ...settings } }
   })
 }
 

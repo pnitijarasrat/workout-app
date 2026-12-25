@@ -9,6 +9,8 @@ import type { WorkoutToShow } from './workout'
 export type Target = {
   /** Null for a bodyweight exercise. */
   weightKg: number | null
+  /** Null while only the rep range is aimed for. */
+  reps: number | null
   repRange: RepRange
 }
 

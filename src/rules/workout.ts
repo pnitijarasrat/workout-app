@@ -1,4 +1,5 @@
 import { dayOf } from './day'
+import { stepWeight } from './dumbbell'
 import { type Exercise, type ExerciseId, getExercise } from './exercises'
 import { lastWorkout, type SavedData, type SavedSet, type Target } from './log'
 import {
@@ -9,6 +10,7 @@ import {
   type WorkoutKey,
   warmUp,
 } from './plan'
+import { type ExerciseTargets, targetsFor } from './progression'
 
 export type SetToShow = {
   /** 1 for the exercise's first set. */
@@ -20,7 +22,12 @@ export type SetToShow = {
   target: Target
 }
 
-export type ExerciseToShow = { exercise: Exercise; sets: SetToShow[] }
+export type ExerciseToShow = {
+  exercise: Exercise
+  sets: SetToShow[]
+  /** Why the targets are what they are. */
+  reason: string
+}
 
 export type WorkoutToShow = {
   /** Null until the first tick. */
@@ -39,10 +46,6 @@ export type WorkoutToShow = {
 /** The user's changes to sets not yet ticked, by exercise and set number. */
 export type Drafts = Partial<Record<ExerciseId, Record<number, Draft>>>
 type Draft = { weightKg?: number | null; reps?: number }
-
-const weightStepKg = 2
-const lightestKg = 2
-const heaviestKg = 24
 
 const other = (key: WorkoutKey): WorkoutKey => (key === 'A' ? 'B' : 'A')
 
@@ -63,6 +66,8 @@ export function workoutToShow(
   const current = isToday && last.id !== leftId ? last : undefined
   const key = current?.key ?? (last ? other(last.key) : 'A')
   const logged = saved.sets.filter(({ workoutId }) => workoutId === current?.id)
+  // Leaving out the current workout keeps its targets fixed while it is logged.
+  const before = { ...saved, workouts: saved.workouts.filter(({ id }) => id !== current?.id) }
 
   return {
     id: current?.id ?? null,
@@ -74,28 +79,34 @@ export function workoutToShow(
     status: !current ? 'not started' : current.endedAt === null ? 'in progress' : 'ended',
     next: other(key),
     supersets: plan[key].map((superset) =>
-      superset.map((planned) => showExercise(planned, logged, drafts[planned.exerciseId] ?? {})),
+      superset.map((planned) =>
+        showExercise(planned, targetsFor(before, planned), logged, drafts[planned.exerciseId] ?? {}),
+      ),
     ),
   }
 }
 
 function showExercise(
   { exerciseId, setCount, repRange }: PlannedExercise,
+  targets: ExerciseTargets,
   logged: SavedSet[],
   drafts: Record<number, Draft>,
 ): ExerciseToShow {
-  const exercise = getExercise(exerciseId)
   const sets: SetToShow[] = []
-  let carriedKg = exercise.startKg
+  let carriedKg = targets.weightKg
   for (let number = 1; number <= setCount; number++) {
     const done = logged.find((set) => set.exerciseId === exerciseId && set.number === number)
-    const target = done?.target ?? { weightKg: carriedKg, repRange }
-    const { weightKg = target.weightKg, reps = repRange.min } = done ?? drafts[number] ?? {}
+    const target = done?.target ?? {
+      weightKg: carriedKg,
+      reps: targets.reps[number - 1] ?? null,
+      repRange,
+    }
+    const { weightKg = target.weightKg, reps = target.reps ?? repRange.min } = done ?? drafts[number] ?? {}
     sets.push({ number, logged: done !== undefined, weightKg, reps, target })
     // A changed weight carries to the sets after it, whether changed here or carried here before.
-    if (weightKg !== target.weightKg || weightKg !== exercise.startKg) carriedKg = weightKg
+    if (weightKg !== target.weightKg || weightKg !== targets.weightKg) carriedKg = weightKg
   }
-  return { exercise, sets }
+  return { exercise: getExercise(exerciseId), sets, reason: targets.reason }
 }
 
 /** Moves a set's weight one step, and takes the later sets to the same weight. */
@@ -108,7 +119,7 @@ export function changeWeight(
   const set = sets.find((candidate) => candidate.number === number)
   if (!set || set.weightKg === null) return drafts
 
-  const weightKg = Math.min(heaviestKg, Math.max(lightestKg, set.weightKg + step * weightStepKg))
+  const weightKg = stepWeight(set.weightKg, step)
   return sets
     .filter((candidate) => candidate.number >= number && !candidate.logged)
     .reduce((all, candidate) => editDraft(all, exercise.id, candidate.number, { weightKg }), drafts)

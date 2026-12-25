@@ -76,7 +76,7 @@ type ExerciseRowProps = SetActions & {
 }
 
 function ExerciseRow({ item, open, scrollRequest, onToggle, ...setActions }: ExerciseRowProps) {
-  const { exercise, sets } = item
+  const { exercise, sets, reason } = item
   const row = useRef<HTMLDivElement>(null)
 
   // A tick or the rest bar can lead to an exercise that is off screen.
@@ -94,6 +94,7 @@ function ExerciseRow({ item, open, scrollRequest, onToggle, ...setActions }: Exe
       </h3>
       {open && (
         <>
+          <p className="reason">{reason}</p>
           <p className="cue">{exercise.cue}</p>
           <ol aria-label={`${exercise.name} sets`}>
             {sets.map((set) => (
@@ -150,7 +151,13 @@ function SetRow({ item, set, onChangeWeight, onChangeReps, onToggleSet }: SetRow
 function summarise(sets: SetToShow[]) {
   const next = sets.find(({ logged }) => !logged)
   if (!next) return 'Done'
-  return `${sets.length} × ${formatRange(next.target.repRange)}, ${formatWeight(next.weightKg)}`
+  return `${formatTargets(sets)}, ${formatWeight(next.weightKg)}`
+}
+
+/** Such as "3 × 10-20", or "12/11/11" when the sets differ. */
+function formatTargets(sets: SetToShow[]) {
+  const targets = sets.map(({ target }) => `${target.reps ?? formatRange(target.repRange)}`)
+  return new Set(targets).size === 1 ? `${targets.length} × ${targets[0]}` : targets.join('/')
 }
 
 const formatRange = ({ min, max }: RepRange) => `${min}-${max}`
