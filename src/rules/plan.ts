@@ -17,11 +17,21 @@ const planned = (exerciseId: ExerciseId, min: number, max: number): PlannedExerc
   repRange: { min, max },
 })
 
-export const workoutA: Superset[] = [
-  [planned('goblet-squat', 10, 20), planned('lateral-raise', 12, 25)],
-  [planned('floor-press', 8, 15), planned('one-arm-row', 8, 15)],
-  [planned('romanian-deadlift', 8, 15), planned('curl', 10, 20)],
-]
+export type WorkoutKey = 'A' | 'B'
+
+/** The two workouts, which alternate. */
+export const plan: Record<WorkoutKey, Superset[]> = {
+  A: [
+    [planned('goblet-squat', 10, 20), planned('lateral-raise', 12, 25)],
+    [planned('floor-press', 8, 15), planned('one-arm-row', 8, 15)],
+    [planned('romanian-deadlift', 8, 15), planned('curl', 10, 20)],
+  ],
+  B: [
+    [planned('split-squat', 8, 15), planned('overhead-press', 8, 16)],
+    [planned('two-arm-bent-over-row', 8, 15), planned('push-up', 8, 25)],
+    [planned('romanian-deadlift', 8, 15), planned('one-leg-calf-raise', 12, 25)],
+  ],
+}
 
 export const description = 'Full body, about 45 min'
 
