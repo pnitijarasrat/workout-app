@@ -9,8 +9,14 @@ type SettingsScreenProps = RestSettingsProps & {
   onClose: () => void
 }
 
-export function SettingsScreen({ onToggleTrainingDay, storageGranted, onClose, ...rest }: SettingsScreenProps) {
-  const { trainingDays } = rest.settings
+export function SettingsScreen({
+  settings,
+  onToggleTrainingDay,
+  storageGranted,
+  onClose,
+  ...restActions
+}: SettingsScreenProps) {
+  const { trainingDays } = settings
   const onlyDay = trainingDays.length === 1 ? trainingDays[0]! : null
 
   return (
@@ -32,7 +38,7 @@ export function SettingsScreen({ onToggleTrainingDay, storageGranted, onClose, .
       </section>
       <section aria-labelledby="rest-timer">
         <h2 id="rest-timer">Rest timer</h2>
-        <RestSettings {...rest} />
+        <RestSettings settings={settings} {...restActions} />
       </section>
       <section aria-labelledby="storage">
         <h2 id="storage">Storage</h2>

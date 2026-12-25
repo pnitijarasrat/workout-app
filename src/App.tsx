@@ -64,7 +64,7 @@ import { useTimeZoneRecord } from './useTimeZoneRecord'
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function App() {
-  const { saved, openFailed, open, ...rest } = useSavedData()
+  const { saved, openFailed, open, ...actions } = useSavedData()
 
   if (openFailed) {
     return (
@@ -76,7 +76,7 @@ export function App() {
       </div>
     )
   }
-  return saved && <Tabs saved={saved} {...rest} />
+  return saved && <Tabs saved={saved} {...actions} />
 }
 
 type TabsProps = { saved: SavedData } & Omit<ReturnType<typeof useSavedData>, 'saved' | 'openFailed' | 'open'>
