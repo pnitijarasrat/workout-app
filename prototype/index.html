@@ -1,0 +1,210 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: which minimal UI direction fits today's workout, logging a set, and the checklist?
+     Three variants on one page, switchable via ?variant=A|B|C. State is in memory only. Exercises and numbers are placeholders. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PROTOTYPE: workout app</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#d5d7da;overflow:hidden}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;touch-action:manipulation;cursor:pointer;text-align:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
+ul,ol{list-style:none;padding:0}
+#phone{max-width:430px;height:100dvh;margin:auto;display:flex;flex-direction:column}
+#app{flex:1;min-height:0;position:relative;overflow:hidden}
+.v{height:100%;display:flex;flex-direction:column;font-variant-numeric:tabular-nums;position:relative;padding-top:env(safe-area-inset-top)}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#switch{background:#ff3d9a;color:#1a000d;font:600 14px -apple-system,system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between;padding:0 4px env(safe-area-inset-bottom)}
+#switch button{min-width:48px;height:44px;text-align:center;font-size:20px}
+#switch button.r{font-size:14px}
+
+/* A: Ledger. White page, black ink, one blue. Everything inline in one list. */
+.A{background:#fff;color:#111;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:17px;line-height:1.3}
+.A header{padding:28px 20px 20px}
+.A h1{font-size:34px;font-weight:700;letter-spacing:-.02em}
+.A .sub{color:#666;margin-top:2px}
+.A .row{border-top:1px solid #e3e3e3}
+.A .head{display:flex;width:100%;padding:15px 20px;gap:12px;align-items:baseline}
+.A .head b{flex:1;font-weight:600}
+.A .head .t{color:#444}
+.A .row.fin .head{color:#8a8a8a}.A .row.fin .head .t{color:#8a8a8a}
+.A .note{padding:0 20px 8px;color:#666;font-size:15px}
+.A .set{display:grid;grid-template-columns:18px 1fr 1fr 48px;align-items:center;padding:0 12px 0 20px;height:54px}
+.A .set>span{color:#777}
+.A .step{display:flex;align-items:center;justify-content:center}
+.A .step button{width:40px;height:48px;text-align:center;font-size:22px;color:#1746d1}
+.A .step output{min-width:46px;text-align:center;font-weight:600}
+.A .step small{font-weight:400;font-size:13px;color:#666}
+.A .set.done .step button{visibility:hidden}
+.A .box{width:48px;height:48px;display:grid;place-items:center}
+.A .box i{width:26px;height:26px;border:2px solid #111;border-radius:5px;display:grid;place-items:center;font:700 17px system-ui;color:#fff}
+.A .on .box i,.A .box.on i{background:#1746d1;border-color:#1746d1}
+.A .rest{border-top:1px solid #111;position:relative;display:flex;align-items:center;padding:0 8px 0 20px;height:58px;gap:4px}
+.A .rest b{flex:1;font-size:22px}.A .rest b span:not([data-count]){font-size:15px;font-weight:400;color:#666}
+.A .rest button{height:48px;padding:0 12px;color:#1746d1;font-weight:600}
+.A .bar{position:absolute;left:0;top:-2px;height:3px;background:#1746d1}
+.A nav{display:flex;border-top:1px solid #e3e3e3}
+.A nav button{flex:1;height:52px;text-align:center;color:#666}
+.A nav .cur{color:#111;font-weight:700}
+.A h2{font-size:15px;font-weight:600;color:#666;padding:22px 20px 8px}
+.A .rem{display:flex;width:100%;align-items:center;padding:0 12px 0 20px;border-top:1px solid #e3e3e3;min-height:56px}
+.A .rem b{flex:1;font-weight:500}.A .rem time{color:#666;margin-right:8px}
+.A .rem.on b{color:#8a8a8a;text-decoration:line-through}
+.A .add{color:#1746d1;font-weight:600;padding:18px 20px;width:100%;border-top:1px solid #e3e3e3}
+
+/* B: Focus. One thing per screen, readable from the floor. Yellow = work, blue = rest. */
+.B{background:#ffc928;color:#14120a;font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-weight:600;font-size:21px;line-height:1.15}
+.B .top{display:flex;justify-content:space-between;align-items:center;padding:12px 20px 0;min-height:60px}
+.B .top button{height:48px;display:flex;align-items:center}
+.B .main{flex:1;min-height:0;padding:0 20px;display:flex;flex-direction:column;justify-content:center}
+.B h1{font-size:min(21vw,88px);line-height:.88;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+.B .big{font-size:40px;font-weight:700;margin-top:18px}
+.B .why{margin-top:4px;font-weight:500}
+.B .then{padding:0 20px 18px;font-weight:500}
+.B .cta{margin:0 12px 12px;height:84px;background:#14120a;color:#ffc928;border-radius:14px;font-size:32px;font-weight:700;text-align:center;flex:none}
+.B .cta:active{transform:scale(.98)}
+.B .num{display:flex;align-items:center;justify-content:space-between;margin:4px -6px}
+.B .num output{font-size:min(50vw,210px);line-height:.86;font-weight:800;letter-spacing:-.05em}
+.B .num button,.B .kg button{width:64px;height:64px;border:3px solid;border-radius:50%;text-align:center;font-size:34px;line-height:1;flex:none}
+.B .kg{display:flex;align-items:center;justify-content:space-between;margin:14px -6px 0;font-size:40px;font-weight:700}
+.B .name{font-size:36px;font-weight:700;line-height:1}
+.B .pips{display:flex;gap:6px;margin-top:12px}.B .pips i{height:8px;flex:1;border:2px solid;border-radius:4px}.B .pips .f{background:#14120a}
+.B.rest{background:#122a63;color:#fff}
+.B.rest .fill{position:absolute;inset:auto 0 0 0;background:#2456d6;height:100%}
+.B.rest>*:not(.fill){position:relative}
+.B.rest .count{font-size:min(44vw,186px);line-height:.9;font-weight:800;letter-spacing:-.05em}
+.B .two{display:flex;gap:8px;margin:0 12px 12px}.B .two button{flex:1;height:84px;border-radius:14px;text-align:center;font-size:28px;font-weight:700;background:#fff;color:#122a63}
+.B .two button:first-child{background:none;border:3px solid #fff;color:#fff}
+.B .bands{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;margin-top:8px}
+.B .band{flex:1 0 84px;max-height:150px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-top:3px solid #14120a;font-size:42px;font-weight:800;width:100%}
+.B .band small{font-size:21px;font-weight:600}
+.B .band.on{background:#14120a;color:#ffc928}
+.B .band.add{flex:0 0 72px;font-size:26px;font-weight:700}
+
+/* C: Day line. One timeline holds reminders and workout; the workout opens as a sheet. */
+.C{background:#e9eef0;color:#17282c;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-size:17px;line-height:1.3}
+.C .week{display:flex;justify-content:space-between;padding:20px 16px 14px}
+.C .week span{width:42px;height:58px;border-radius:21px;display:grid;place-content:center;text-align:center;font-size:13px;color:#4f6469}
+.C .week b{display:block;font-size:18px;color:#17282c}
+.C .week .cur{background:#17282c;color:#cfe0e3}.C .week .cur b{color:#fff}
+.C .line{padding:8px 16px 28px;position:relative}
+.C .it{display:grid;grid-template-columns:52px 36px 1fr;min-height:60px;width:100%;position:relative;align-items:center}
+.C .it:before{content:"";position:absolute;left:69px;top:0;bottom:0;width:2px;background:#c2ced1}
+.C .it time{font-size:15px;color:#4f6469}
+.C .dot{width:36px;height:36px;border-radius:50%;background:#fff;border:2px solid #8ba0a5;z-index:1;display:grid;place-items:center;font-weight:800;color:#fff}
+.C .on .dot{background:#0a7a5c;border-color:#0a7a5c}
+.C .it b{padding-left:14px;font-weight:600;font-size:19px}.C .it.on b{color:#4f6469}
+.C .it.w{align-items:start;padding:10px 0}
+.C .card{margin-left:14px;background:#fff;border-radius:20px;padding:16px;width:calc(100% - 14px)}
+.C .card h1{font-size:22px;font-weight:700}
+.C .card p{color:#4f6469;margin:2px 0 12px}
+.C .card li{display:flex;justify-content:space-between;padding:4px 0;font-size:16px}.C .card li span{color:#4f6469}
+.C .go{display:block;background:#0a7a5c;color:#fff;font-weight:700;border-radius:14px;height:50px;line-height:50px;text-align:center;margin-top:12px}
+.C .now{display:flex;align-items:center;gap:8px;color:#b3261e;font-weight:700;font-size:14px;margin:2px 0}.C .now:after{content:"";height:2px;flex:1;background:#b3261e}
+.C .plus{color:#0a7a5c;font-weight:700;height:52px;margin-left:102px}
+.C .dim,.C .sheet{z-index:2}.C .dim{position:absolute;inset:0;background:#17282c80;width:100%}
+.C .sheet{position:absolute;inset:48px 0 0;background:#fff;border-radius:26px 26px 0 0;display:flex;flex-direction:column;animation:up .28s cubic-bezier(.2,.8,.2,1)}
+.still .sheet{animation:none}
+@keyframes up{from{transform:translateY(100%)}}
+.C .sh{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px 20px;min-height:68px}
+.C .sh h1{font-size:22px}.C .sh button{height:48px;padding:0 12px;color:#0a7a5c;font-weight:700}
+.C .pill{background:#17282c;color:#fff;border-radius:24px;height:48px;display:flex;align-items:center;padding-left:18px;font-weight:700;font-size:19px}
+.C .sh .pill button{color:#9fe3cd;font-size:16px}
+.C .ex{padding:16px 20px 18px;border-top:1px solid #dde5e7}
+.C .ex .l{display:flex;justify-content:space-between;align-items:center}
+.C .ex h2{font-size:19px}
+.C .ex p{color:#4f6469;font-size:15px}
+.C .w8{display:flex;align-items:center;font-weight:700;flex:none}.C .w8 button{width:40px;height:44px;text-align:center;font-size:22px;color:#0a7a5c}
+.C .cir{display:flex;gap:14px;margin-top:12px}
+.C .cir button{width:68px;height:68px;border-radius:50%;border:2px solid #8ba0a5;text-align:center;font-size:25px;font-weight:700;color:#4f6469}
+.C .cir .f{background:#0a7a5c;border-color:#0a7a5c;color:#fff}.C .cir .less{background:#fff;color:#0a7a5c;border-color:#0a7a5c;border-width:4px}
+
+/* shared add-reminder form */
+#add{position:absolute;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:9}
+#add form{background:#fff;color:#111;width:100%;padding:20px;display:grid;gap:14px;font:17px -apple-system,system-ui,sans-serif}
+#add h2{font-size:20px}#add label{display:grid;gap:6px;font-size:15px;color:#555}
+#add input[type=text],#add input[type=time]{height:48px;border:1px solid #888;border-radius:8px;padding:0 12px;font-size:17px;color:#111;width:100%;background:#fff}
+#add .days{display:flex;gap:6px}#add .days button{flex:1;height:44px;border:1px solid #888;border-radius:8px;text-align:center}#add .days .f{background:#111;color:#fff}
+#add .act{display:flex;gap:10px}#add .act button{flex:1;height:50px;border-radius:8px;text-align:center;font-weight:600;border:1px solid #111}#add .act .p{background:#111;color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div id="phone"><main id="app"></main>
+<div id="switch"><button data-a="v,-1" aria-label="Previous variant">‹</button><span id="lab"></span><span><button class="r" data-a="reset">Reset</button><button data-a="v,1" aria-label="Next variant">›</button></span></div></div>
+<script>
+const NAMES={A:'Ledger',B:'Focus',C:'Day line'}, q=new URLSearchParams(location.search);
+let V=NAMES[q.get('variant')]?q.get('variant'):'A', S;
+const E=(name,kg,reps,range,why,cue)=>({name,range,why,cue,target:reps,sets:[0,1,2].map(()=>({kg,reps,done:false}))});
+const R=(name,time)=>({name,time,done:false});
+function init(){S={screen:q.get('screen')||'today',open:0,rest:null,add:false,days:[0,1,2,3,4,5,6],draft:{name:'',time:'08:00'},
+ ex:[E('Goblet squat',16,10,'8-12','1 more rep than last time','Elbows inside knees, chest tall'),
+     E('Floor press',14,8,'8-12','Up from 12 kg','Pause when your elbows touch the floor'),
+     E('One-arm row',16,11,'8-12','1 more rep than last time','Pull to your hip, not your chest'),
+     E('Romanian deadlift',18,10,'8-12','Same as last time','Push hips back, soft knees'),
+     E('Shoulder press',10,9,'8-12','1 more rep than last time','Ribs down, press straight up'),
+     E('Curl',8,12,'10-15','1 more rep than last time','Keep elbows still')],
+ rem:[R('Eggs','07:30'),R('Creatine','08:00'),R('Whey','10:30'),R('Whey','19:00')]};
+ S.rem[0].done=true}
+init();
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fin=e=>e.sets.every(s=>s.done), nextI=()=>S.ex.findIndex(e=>!fin(e)), rems=()=>S.rem.map((r,i)=>({...r,i})).sort((a,b)=>a.time.localeCompare(b.time));
+const left=()=>S.rest?Math.max(0,Math.ceil((S.rest.end-Date.now())/1000)):0, mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+const count=()=>S.rem.filter(r=>r.done).length+' of '+S.rem.length;
+
+function VariantA(){
+ const rest=S.rest?`<div class="rest"><div class="bar" data-bar="w"></div><b><span data-count></span> <span>rest</span></b><button data-a="more">+30 s</button><button data-a="skip">Skip</button></div>`:'';
+ const nav=`<nav><button data-a="go,today" class="${S.screen!='list'?'cur':''}">Workout</button><button data-a="go,list" class="${S.screen=='list'?'cur':''}">Checklist</button></nav>`;
+ let body;
+ if(S.screen=='list'){
+  const g=[['Morning','00','12'],['Afternoon','12','17'],['Evening','17','99']];
+  body=`<header><h1>Checklist</h1><p class="sub">${count()} done today</p></header>`+g.map(([n,a,b])=>{const l=rems().filter(r=>r.time>=a&&r.time<b);return l.length?`<h2>${n}</h2>`+l.map(r=>`<button class="rem ${r.done?'on':''}" data-a="tick,${r.i}" aria-pressed="${r.done}"><b>${esc(r.name)}</b><time>${r.time}</time><span class="box ${r.done?'on':''}"><i>${r.done?'✓':''}</i></span></button>`).join(''):''}).join('')+`<button class="add" data-a="add">Add reminder</button>`;
+ }else body=`<header><h1>Friday</h1><p class="sub">${nextI()<0?'Workout complete':'Full body, about 45 min'}</p></header>`+S.ex.map((e,i)=>`<section class="row ${fin(e)?'fin':''}"><button class="head" data-a="open,${i}" aria-expanded="${S.open==i}"><b>${e.name}</b><span class="t">${fin(e)?'Done':`3 × ${e.target}, ${e.sets[0].kg} kg`}</span></button>${S.open==i?`<p class="note">${e.why}. ${e.cue}.</p>`+e.sets.map((s,j)=>`<div class="set ${s.done?'done on':''}"><span>${j+1}</span>${['kg','reps'].map(f=>`<div class="step"><button data-a="inc,${i},${j},${f},-1" aria-label="Less ${f}">−</button><output>${s[f]} <small>${f}</small></output><button data-a="inc,${i},${j},${f},1" aria-label="More ${f}">+</button></div>`).join('')}<button class="box" data-a="log,${i},${j}" aria-label="Log set ${j+1}" aria-pressed="${s.done}"><i>${s.done?'✓':''}</i></button></div>`).join('')+'<div style="height:10px"></div>':''}</section>`).join('');
+ return `<div class="v A"><div class="scroll">${body}</div>${rest}${nav}</div>`}
+
+function VariantB(){
+ const i=nextI(), e=S.ex[i], j=e?e.sets.findIndex(s=>!s.done):0, s=e&&e.sets[j];
+ if(S.screen=='list') return `<div class="v B"><div class="top"><span>${count()} done</span><button data-a="go,today">Back to workout</button></div><div class="bands">${rems().map(r=>`<button class="band ${r.done?'on':''}" data-a="tick,${r.i}" aria-pressed="${r.done}"><span>${esc(r.name)}</span><small>${r.done?'Done':r.time}</small></button>`).join('')}<button class="band add" data-a="add">Add reminder</button></div></div>`;
+ const top=t=>`<div class="top"><span>${t}</span><button data-a="go,list">Checklist, ${count()}</button></div>`;
+ if(!e) return `<div class="v B">${top('Friday')}<div class="main"><h1>All done</h1><p class="big">18 sets logged</p><p class="why">Next workout is Monday</p></div></div>`;
+ if(S.rest) return `<div class="v B rest"><div class="fill" data-bar="h"></div>${top('Rest')}<div class="main"><div class="count" data-count></div><p class="big">Next: ${e.name}</p><p class="why">Set ${j+1} of 3, ${s.reps} reps at ${s.kg} kg</p></div><div class="two"><button data-a="more">+30 s</button><button data-a="skip">Skip rest</button></div></div>`;
+ if(S.screen=='log') return `<div class="v B">${top(`<button data-a="go,today">Close</button>`)}<div class="main"><p class="name">${e.name}</p><div class="pips" aria-label="Set ${j+1} of 3">${e.sets.map(x=>`<i class="${x.done?'f':''}"></i>`).join('')}</div><div class="num"><button data-a="inc,${i},${j},reps,-1" aria-label="Fewer reps">−</button><output>${s.reps}</output><button data-a="inc,${i},${j},reps,1" aria-label="More reps">+</button></div><div class="kg"><button data-a="inc,${i},${j},kg,-1" aria-label="Less weight">−</button><span>${s.kg} kg</span><button data-a="inc,${i},${j},kg,1" aria-label="More weight">+</button></div></div><button class="cta" data-a="log,${i},${j}">Did ${s.reps} reps</button></div>`;
+ const after=S.ex.slice(i+1).map(x=>x.name);
+ return `<div class="v B">${top('Friday')}<div class="main"><h1>${e.name}</h1><p class="big">3 × ${e.target} at ${s.kg} kg</p><p class="why">${e.why}</p></div><p class="then">${after.length?'Then '+after.join(', ').toLowerCase():'Last exercise'}</p><button class="cta" data-a="go,log">${i||j?'Continue':'Start workout'}</button></div>`}
+
+function VariantC(){
+ const done=S.ex.filter(fin).length, items=[...rems().map(r=>({t:r.time,h:`<button class="it ${r.done?'on':''}" data-a="tick,${r.i}" aria-pressed="${r.done}"><time>${r.time}</time><span class="dot">${r.done?'✓':''}</span><b>${esc(r.name)}</b></button>`})),
+  {t:'17:20',h:`<div class="now">Now</div>`},
+  {t:'18:00',h:`<div class="it w ${done==6?'on':''}"><time style="padding-top:8px">18:00</time><span class="dot">${done==6?'✓':''}</span><button class="card" data-a="go,log"><h1>Full body</h1><p>${done?done+' of 6 exercises done':'6 exercises, about 45 min'}</p><ul>${S.ex.map(e=>`<li>${e.name}<span>${fin(e)?'✓':e.sets[0].kg+' kg'}</span></li>`).join('')}</ul><span class="go">${done==6?'Review':S.ex.some(e=>e.sets.some(s=>s.done))?'Continue':'Start'}</span></button></div>`}].sort((a,b)=>a.t.localeCompare(b.t));
+ const sheet=S.screen=='log'?`<button class="dim" data-a="go,today" aria-label="Close workout"></button><div class="sheet"><div class="sh">${S.rest?`<div class="pill"><span data-count></span><button data-a="more">+30 s</button><button data-a="skip">Skip</button></div>`:`<h1>${done==6?'All done':'Full body'}</h1>`}<button data-a="go,today">Close</button></div><div class="scroll">${S.ex.map((e,i)=>`<section class="ex"><div class="l"><h2>${e.name}</h2><div class="w8"><button data-a="wt,${i},-1" aria-label="Less weight">−</button>${e.sets[0].kg} kg<button data-a="wt,${i},1" aria-label="More weight">+</button></div></div><p>${e.why}</p><div class="cir">${e.sets.map((s,j)=>`<button class="${s.done?(s.reps<e.target?'less':'f'):''}" data-a="cyc,${i},${j}" aria-label="Set ${j+1}, ${s.reps} reps, ${s.done?'logged':'not logged'}">${s.reps}</button>`).join('')}</div>${i==0?'<p style="margin-top:10px">Tap to log. Tap again for each rep you missed.</p>':''}</section>`).join('')}</div></div>`:'';
+ return `<div class="v C"><div class="week">${['Mon 21','Tue 22','Wed 23','Thu 24','Fri 25','Sat 26','Sun 27'].map((d,i)=>`<span class="${i==4?'cur':''}">${d.slice(0,3)}<b>${d.slice(4)}</b></span>`).join('')}</div><div class="scroll"><div class="line">${items.map(x=>x.h).join('')}<button class="plus" data-a="add">Add reminder</button></div></div>${sheet}</div>`}
+
+const form=()=>`<div id="add"><form><h2>Add reminder</h2><label>Name<input type="text" name="n" required maxlength="30" placeholder="Creatine" value="${esc(S.draft.name)}"></label><label>Time<input type="time" name="t" required value="${S.draft.time}"></label><div class="days">${['M','T','W','T','F','S','S'].map((d,i)=>`<button type="button" class="${S.days.includes(i)?'f':''}" data-a="day,${i}" aria-pressed="${S.days.includes(i)}" aria-label="${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][i]}">${d}</button>`).join('')}</div><div class="act"><button type="button" data-a="cancel">Cancel</button><button class="p">Add reminder</button></div></form></div>`;
+let lastKey='';
+function render(){
+ const app=document.getElementById('app'), key=V+S.screen, y=key==lastKey?[...app.querySelectorAll('.scroll,.bands')].map(n=>n.scrollTop):[];
+ app.classList.toggle('still',key==lastKey);
+ app.innerHTML={A:VariantA,B:VariantB,C:VariantC}[V]()+(S.add?form():'');
+ [...app.querySelectorAll('.scroll,.bands')].forEach((n,i)=>n.scrollTop=y[i]||0); lastKey=key;
+ document.getElementById('lab').textContent=`${V} (${NAMES[V]})`; tickClock()}
+function tickClock(){ if(!S.rest)return; const n=left(); if(!n){S.rest=null;return render()}
+ document.querySelectorAll('[data-count]').forEach(x=>x.textContent=mmss(n));
+ document.querySelectorAll('[data-bar]').forEach(x=>x.style[x.dataset.bar=='w'?'width':'height']=100*Math.min(1,(S.rest.end-Date.now())/S.rest.total)+'%')}
+setInterval(tickClock,200);
+const startRest=()=>{S.rest=nextI()<0?null:{end:Date.now()+90000,total:90000}};
+const A={
+ v(d){const k=Object.keys(NAMES);V=k[(k.indexOf(V)+ +d+3)%3];S.screen='today';S.add=false;history.replaceState(0,'','?variant='+V)},
+ reset(){init();S.screen='today'}, go(s){S.screen=s}, open(i){S.open=S.open==i?-1:+i},
+ inc(i,j,f,d){const s=S.ex[i].sets;for(let k=+j;k<3;k++)if(k==j||(f=='kg'&&!s[k].done))s[k][f]=Math.max(f=='kg'?2:0,s[k][f]+d*(f=='kg'?2:1))},
+ wt(i,d){S.ex[i].sets.forEach(s=>{if(!s.done)s.kg=Math.max(2,s.kg+d*2)})},
+ log(i,j){const s=S.ex[i].sets[j];s.done=!s.done;if(s.done){startRest();if(fin(S.ex[i]))S.open=nextI()}},
+ cyc(i,j){const e=S.ex[i],s=e.sets[j];if(!s.done){s.done=true;startRest()}else if(s.reps>Math.max(0,e.target-5))s.reps--;else{s.done=false;s.reps=e.target}},
+ more(){S.rest.end+=30000;S.rest.total=Math.max(S.rest.total,S.rest.end-Date.now())}, skip(){S.rest=null},
+ tick(i){S.rem[i].done=!S.rem[i].done}, add(){S.add=true;S.draft={name:'',time:'08:00'};S.days=[0,1,2,3,4,5,6]}, cancel(){S.add=false},
+ day(i){i=+i;S.days=S.days.includes(i)?S.days.filter(x=>x!=i):[...S.days,i]}};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const[k,...a]=b.dataset.a.split(',');
+ const f=document.querySelector('#add form');if(f&&S.add)S.draft={name:f.n.value,time:f.t.value};
+ A[k](...a.map(x=>/^-?\d+$/.test(x)?+x:x));render()});
+document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target;if(!f.n.value.trim())return;if(S.days.includes(4))S.rem.push(R(f.n.value.trim(),f.t.value));S.add=false;render()});
+document.addEventListener('keydown',ev=>{if(ev.target.matches('input'))return;if(ev.key=='ArrowLeft'){A.v(-1);render()}if(ev.key=='ArrowRight'){A.v(1);render()}});
+render();
+</script></body></html>
