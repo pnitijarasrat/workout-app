@@ -110,7 +110,8 @@ export function changeEdit(edit: Edit, part: EditPart, step: 1 | -1): Edit {
   return isAllowed(changed) ? changed : edit
 }
 
-const isAllowed = ({ setCount, repRange: { min, max } }: Edit) =>
+/** Whether the plan allows this many sets and these reps. */
+export const isAllowed = ({ setCount, repRange: { min, max } }: Edit) =>
   setCount >= 1 && setCount <= mostSets && min >= 1 && min <= max && max <= highestTop
 
 /** Changes the sets and rep range of a place, keeping its exercise. */

@@ -5,6 +5,8 @@ import {
   addWeighIn,
   type Answer,
   answerPrompt,
+  type Backup,
+  backupNudge,
   type Change,
   changeReps,
   changeRestLength,
@@ -25,13 +27,18 @@ import {
   type ExerciseId,
   type ExerciseToShow,
   finishWorkout,
+  hideNudge,
   historyToShow,
   keepAllGoing,
   keepLogged,
   logSet,
+  makeBackup,
   nextExercise,
   nextWorkoutToShow,
+  noData,
   openingTab,
+  recordExport,
+  restoreBackup,
   restToShow,
   type SavedData,
   type SavedSet,
@@ -51,9 +58,11 @@ import {
 import type { WeighInActions } from './screens/BodyWeight'
 import { ChecklistScreen, type OpenReminder } from './screens/ChecklistScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
+import { ImportBackup } from './screens/ImportBackup'
 import { RestBar } from './screens/RestBar'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { WorkoutScreen } from './screens/WorkoutScreen'
+import { shareJson } from './shareFile'
 import { prepareSound } from './sound'
 import { useNow } from './useNow'
 import { useRestBeep } from './useRestBeep'
@@ -64,7 +73,8 @@ import { useTimeZoneRecord } from './useTimeZoneRecord'
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function App() {
-  const { saved, openFailed, open, ...actions } = useSavedData()
+  const { saved, openFailed, open, replacements, replace, ...actions } = useSavedData()
+  const importBackup = (backup: Backup) => replace((onPhone) => restoreBackup(backup, onPhone))
 
   if (openFailed) {
     return (
@@ -73,15 +83,32 @@ export function App() {
         <button type="button" className="action" onClick={open}>
           Try again
         </button>
+        <ImportBackup onPhone={null} timeZone={localTimeZone()} onImport={importBackup} />
       </div>
     )
   }
-  return saved && <Tabs saved={saved} {...actions} />
+  return (
+    saved && (
+      // Starts again on replaced data, as what was open or half filled in was about the old.
+      <Tabs
+        key={replacements}
+        saved={saved}
+        onImport={importBackup}
+        onErase={() => replace(() => noData)}
+        {...actions}
+      />
+    )
+  )
 }
 
-type TabsProps = { saved: SavedData } & Omit<ReturnType<typeof useSavedData>, 'saved' | 'openFailed' | 'open'>
+type TabsProps = {
+  saved: SavedData
+  /** Each resolves to whether it was saved. */
+  onImport: (backup: Backup) => Promise<boolean>
+  onErase: () => Promise<boolean>
+} & Pick<ReturnType<typeof useSavedData>, 'saveFailed' | 'storageGranted' | 'act' | 'record'>
 
-function Tabs({ saved, saveFailed, storageGranted, act, record }: TabsProps) {
+function Tabs({ saved, onImport, onErase, saveFailed, storageGranted, act, record }: TabsProps) {
   const now = useNow(saved.rest && saved.rest.endsAt > Date.now() ? 250 : 10_000)
   const [tab, setTab] = useState<Tab>(() => openingTab(saved, now, localTimeZone()))
   /** Covers either tab, until a tab is tapped. */
@@ -93,6 +120,8 @@ function Tabs({ saved, saveFailed, storageGranted, act, record }: TabsProps) {
   const [leftId, setLeftId] = useState<string | null>(null)
   const [openReminder, setOpenReminder] = useState<OpenReminder | null>(null)
   const [savingReminder, setSavingReminder] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportFailed, setExportFailed] = useState(false)
 
   const workout = workoutToShow(saved, now, localTimeZone(), drafts, leftId)
   const checklist = checklistToShow(saved, now, localTimeZone())
@@ -187,6 +216,20 @@ function Tabs({ saved, saveFailed, storageGranted, act, record }: TabsProps) {
     void act(() => toggleRow(checklist, row, time, localTimeZone()))
   }
 
+  async function exportBackup() {
+    if (exporting) return
+    const time = new Date()
+    setExportFailed(false)
+    setExporting(true)
+    try {
+      // If only noting the export fails, the file is still safe, and at worst the nudge comes early.
+      if (await shareJson(makeBackup(saved, time, localTimeZone()))) await record(() => recordExport(time))
+    } catch {
+      setExportFailed(true)
+    }
+    setExporting(false)
+  }
+
   function showTab(name: Tab) {
     setTab(name)
     setCover(null)
@@ -232,12 +275,22 @@ function Tabs({ saved, saveFailed, storageGranted, act, record }: TabsProps) {
             {...restSettings}
             onToggleTrainingDay={(day) => act((data) => toggleTrainingDay(data, day))}
             storageGranted={storageGranted}
+            saved={saved}
+            timeZone={localTimeZone()}
+            exporting={exporting}
+            onExport={exportBackup}
+            onImport={onImport}
+            onErase={onErase}
             onClose={() => setCover(null)}
           />
         ) : tab === 'Workout' ? (
           <WorkoutScreen
             workout={workout}
             next={nextWorkoutToShow(saved, workout, now, localTimeZone())}
+            nudge={backupNudge(saved, workout, now, localTimeZone())}
+            exporting={exporting}
+            onExport={exportBackup}
+            onHideNudge={() => act((data) => hideNudge(data, new Date()))}
             openId={openId}
             scrollRequest={scrollRequest}
             onOpen={setOpenId}
@@ -267,6 +320,11 @@ function Tabs({ saved, saveFailed, storageGranted, act, record }: TabsProps) {
       {saveFailed && (
         <p className="save-failed" role="alert">
           Couldn't save. Try again.
+        </p>
+      )}
+      {exportFailed && (
+        <p className="save-failed" role="alert">
+          Couldn't export. Try again.
         </p>
       )}
       {rest && (

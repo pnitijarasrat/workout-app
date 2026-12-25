@@ -15,7 +15,7 @@ test('settings open from both tabs', async ({ page }) => {
   await page.goto('./')
   await openSettings(page)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: '‹ Back' }).click()
   await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Checklist' }).click()
@@ -34,12 +34,12 @@ test('changed training days move the next workout, and last after reopening', as
   await expect(trainingDay(page, 'Tuesday')).toHaveAttribute('aria-pressed', 'false')
   await trainingDay(page, 'Friday').click()
   await expect(trainingDay(page, 'Friday')).toHaveAttribute('aria-pressed', 'false')
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: '‹ Back' }).click()
   await expect(page.getByText('Next: Workout A on Monday')).toBeVisible()
 
   await openSettings(page)
   await trainingDay(page, 'Saturday').click()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: '‹ Back' }).click()
   await expect(page.getByText('Next: Workout A tomorrow')).toBeVisible()
 
   await page.reload()

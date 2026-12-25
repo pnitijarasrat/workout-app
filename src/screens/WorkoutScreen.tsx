@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   type Answer,
+  type BackupNudge,
   type Edit,
   type ExerciseId,
   type ExerciseToShow,
+  mostDaysWithoutExport,
   type NextWorkoutToShow,
   type RepRange,
   type SetToShow,
@@ -32,6 +34,11 @@ type WorkoutScreenProps = SetActions & PlanActions & {
   workout: WorkoutToShow
   /** Null while a workout is in progress. */
   next: NextWorkoutToShow | null
+  /** Null while no export is suggested. */
+  nudge: BackupNudge | null
+  exporting: boolean
+  onExport: () => void
+  onHideNudge: () => void
   openId: ExerciseId | null
   /** Changes to bring the open exercise into view again. */
   scrollRequest: number
@@ -44,6 +51,10 @@ type WorkoutScreenProps = SetActions & PlanActions & {
 export function WorkoutScreen({
   workout,
   next,
+  nudge,
+  exporting,
+  onExport,
+  onHideNudge,
   openId,
   scrollRequest,
   onOpen,
@@ -66,6 +77,23 @@ export function WorkoutScreen({
         <p className="note">Warm-up: {workout.warmUp}</p>
         <p className="note">{workout.effortCue}</p>
       </header>
+      {nudge && (
+        <div className="prompt" role="group" aria-label="Backup">
+          <p>
+            {nudge === 'never exported'
+              ? 'You have no backup yet.'
+              : `Your last backup is over ${mostDaysWithoutExport} days old.`}
+          </p>
+          <div className="prompt-buttons">
+            <button type="button" className="setting-button" disabled={exporting} onClick={onExport}>
+              Export
+            </button>
+            <button type="button" className="setting-button" onClick={onHideNudge}>
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
       {workout.stalledTogether.length > 0 && (
         <div className="prompt" role="group" aria-label="Several exercises have stopped progressing">
           <p>

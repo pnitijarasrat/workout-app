@@ -1,3 +1,4 @@
+import type { SavedExports } from './backup'
 import { sameReminderVersion, sameTick, type SavedReminder, type SavedTick } from './checklist'
 import { type Day, dayOf } from './day'
 import type { ExerciseId } from './exercises'
@@ -57,6 +58,7 @@ export type SavedData = {
   settings: Settings
   /** Every stay in a time zone, in order. */
   timeZones: SavedTimeZone[]
+  exports: SavedExports
 }
 
 export const noData: SavedData = {
@@ -70,6 +72,7 @@ export const noData: SavedData = {
   rest: null,
   settings: defaultSettings,
   timeZones: [],
+  exports: { lastExportAt: null, nudgeHiddenAt: null },
 }
 
 /** What one action saves. All of it is saved, or none. */
@@ -90,6 +93,7 @@ export type Change = {
   rest?: SavedRest | null
   settings?: Settings
   timeZones?: SavedTimeZone[]
+  exports?: SavedExports
 }
 
 /** What identifies a set. */
@@ -108,6 +112,7 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
   const { putWorkout, putSet, deleteWorkout, deleteSet, putPlanChange, putAnswers = [], putReminder } = change
   const { deleteReminders = [], putTick, deleteTick, putWeighIn } = change
   const { rest = saved.rest, settings = saved.settings, timeZones = saved.timeZones } = change
+  const { exports = saved.exports } = change
   const workouts = saved.workouts.filter(
     ({ id }) => id !== putWorkout?.id && id !== deleteWorkout?.id,
   )
@@ -145,6 +150,7 @@ export function applyChange(saved: SavedData, change: Change): SavedData {
     rest,
     settings,
     timeZones,
+    exports,
   }
 }
 
