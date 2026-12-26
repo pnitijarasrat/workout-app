@@ -20,13 +20,15 @@ export function BodyWeight({ bodyWeight: { weighIns, canAdd }, actions }: BodyWe
     <>
       {weighIns.length === 0 && <p className="empty">No weigh-ins yet. They are optional, and one a week is enough.</p>}
       {weighIns.length > 1 && (
-        <ProgressLine
-          points={oldestFirst.map(({ day, weightKg }) => ({ at: Date.parse(day), level: weightKg }))}
-          label={`Body weight, from ${oldestFirst[0]!.weightKg} kg to ${weighIns[0]!.weightKg} kg`}
-        />
+        <div className="card">
+          <ProgressLine
+            points={oldestFirst.map(({ day, weightKg }) => ({ at: Date.parse(day), level: weightKg }))}
+            label={`Body weight, from ${oldestFirst[0]!.weightKg} kg to ${weighIns[0]!.weightKg} kg`}
+          />
+        </div>
       )}
       {weighIns.length > 0 && (
-        <ol className="points" aria-label="Weigh-ins">
+        <ol className="card points" aria-label="Weigh-ins">
           {weighIns.map((weighIn) => (
             <WeighIn key={weighIn.day} weighIn={weighIn} actions={actions} />
           ))}
@@ -34,12 +36,14 @@ export function BodyWeight({ bodyWeight: { weighIns, canAdd }, actions }: BodyWe
       )}
       {canAdd &&
         (adding ? (
-          <WeightForm
-            label="Today's weight"
-            weight=""
-            onSave={actions.onAdd}
-            onClose={() => setAdding(false)}
-          />
+          <div className="card">
+            <WeightForm
+              label="Today's weight"
+              weight=""
+              onSave={actions.onAdd}
+              onClose={() => setAdding(false)}
+            />
+          </div>
         ) : (
           <button type="button" className="action" onClick={() => setAdding(true)}>
             Add weigh-in

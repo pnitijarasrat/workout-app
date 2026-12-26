@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { bringIntoView } from '../motion'
 import { type ReminderDraft, reminderProblem, toggleWeekday } from '../rules'
 import { WeekdayPicker } from './WeekdayPicker'
 
@@ -23,11 +24,11 @@ export function ReminderForm({ existing, draft, onChange, saving, onSave, onCanc
 
   // It opens below the rows, which can be off screen.
   useEffect(() => {
-    form.current?.scrollIntoView({ block: 'nearest' })
+    bringIntoView(form.current)
   }, [])
 
   useEffect(() => {
-    if (confirming) confirmation.current?.scrollIntoView({ block: 'nearest' })
+    if (confirming) bringIntoView(confirmation.current)
   }, [confirming])
 
   function change(part: Partial<ReminderDraft>) {
@@ -43,7 +44,7 @@ export function ReminderForm({ existing, draft, onChange, saving, onSave, onCanc
   }
 
   return (
-    <form ref={form} aria-label={existing ? `Edit ${existing.name}` : 'Add reminder'} onSubmit={submit}>
+    <form ref={form} className="card" aria-label={existing ? `Edit ${existing.name}` : 'Add reminder'} onSubmit={submit}>
       <fieldset className="form" disabled={saving}>
         <label>
           Name

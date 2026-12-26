@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { bringIntoView } from '../motion'
 import {
   allWeekdays,
   type ChecklistRow,
@@ -49,9 +50,11 @@ export function ChecklistScreen({
       {groups.map(({ name, rows }) => (
         <section key={name} aria-labelledby={`part-${name}`}>
           <h2 id={`part-${name}`}>{name}</h2>
-          {rows.map((row) => (
-            <ReminderRow key={`${row.reminderId} ${row.timeId}`} row={row} onToggle={() => onToggle(row)} />
-          ))}
+          <div className="cards">
+            {rows.map((row) => (
+              <ReminderRow key={`${row.reminderId} ${row.timeId}`} row={row} onToggle={() => onToggle(row)} />
+            ))}
+          </div>
         </section>
       ))}
       {open ? (
@@ -93,7 +96,7 @@ function ReminderRow({ row, onToggle }: { row: ChecklistRow; onToggle: () => voi
   return (
     <button
       type="button"
-      className={due || ticked ? 'reminder' : 'reminder later'}
+      className={due || ticked ? 'card reminder' : 'card reminder later'}
       role="checkbox"
       aria-checked={ticked}
       onClick={onToggle}
@@ -118,11 +121,11 @@ function ReminderChoice({ reminders, onChoose, onCancel }: ReminderChoiceProps) 
 
   // It opens below the rows, which can be off screen.
   useEffect(() => {
-    list.current?.scrollIntoView({ block: 'nearest' })
+    bringIntoView(list.current)
   }, [])
 
   return (
-    <section ref={list} className="choices" aria-labelledby="edit-reminders">
+    <section ref={list} className="card choices" aria-labelledby="edit-reminders">
       <h2 id="edit-reminders">Edit reminders</h2>
       {reminders.map((reminder) => {
         const { name, weekdays, times } = reminder.draft

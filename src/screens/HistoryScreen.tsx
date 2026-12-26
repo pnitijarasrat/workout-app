@@ -9,6 +9,7 @@ import {
 } from '../rules'
 import { BodyWeight, type WeighInActions } from './BodyWeight'
 import { formatDay } from './formatDay'
+import { OpeningCard, OpeningCards } from './OpeningCards'
 import { ProgressLine } from './ProgressLine'
 import { ReminderCounts } from './ReminderCounts'
 import { SetSteppers } from './SetSteppers'
@@ -49,54 +50,39 @@ export function HistoryScreen({ history, onCorrect, weighInActions, onClose }: H
       {(view === 'Workouts' || view === 'Exercises') && workouts.length === 0 && (
         <p className="empty">No past workouts yet. Each one appears here once it ends.</p>
       )}
-      {view === 'Workouts' &&
-        workouts.map((workout) => (
-          <Row
-            key={workout.id}
-            name={workout.name}
-            summary={formatDay(workout.day)}
-            open={workout.id === openId}
-            onToggle={() => toggle(workout.id)}
-          >
-            <WorkoutDetails workout={workout} onCorrect={onCorrect} />
-          </Row>
-        ))}
-      {view === 'Exercises' &&
-        exercises.map((progress) => (
-          <Row
-            key={progress.exercise.id}
-            name={progress.exercise.name}
-            summary={formatSets(progress.points.at(-1)!.sets)}
-            open={progress.exercise.id === openId}
-            onToggle={() => toggle(progress.exercise.id)}
-          >
-            <ProgressDetails progress={progress} />
-          </Row>
-        ))}
+      <OpeningCards key={view} openId={openId}>
+        <div className="cards">
+          {view === 'Workouts' &&
+            workouts.map((workout) => (
+              <OpeningCard
+                key={workout.id}
+                id={workout.id}
+                name={workout.name}
+                summary={formatDay(workout.day)}
+                open={workout.id === openId}
+                onToggle={() => toggle(workout.id)}
+              >
+                <WorkoutDetails workout={workout} onCorrect={onCorrect} />
+              </OpeningCard>
+            ))}
+          {view === 'Exercises' &&
+            exercises.map((progress) => (
+              <OpeningCard
+                key={progress.exercise.id}
+                id={progress.exercise.id}
+                name={progress.exercise.name}
+                summary={formatSets(progress.points.at(-1)!.sets)}
+                open={progress.exercise.id === openId}
+                onToggle={() => toggle(progress.exercise.id)}
+              >
+                <ProgressDetails progress={progress} />
+              </OpeningCard>
+            ))}
+        </div>
+      </OpeningCards>
       {view === 'Weigh-ins' && <BodyWeight bodyWeight={bodyWeight} actions={weighInActions} />}
       {view === 'Reminders' && <ReminderCounts reminders={reminders} />}
     </>
-  )
-}
-
-type RowProps = {
-  name: string
-  summary: string
-  open: boolean
-  onToggle: () => void
-  children: React.ReactNode
-}
-
-function Row({ name, summary, open, onToggle, children }: RowProps) {
-  return (
-    <div className="exercise">
-      <h3>
-        <button type="button" aria-expanded={open} onClick={onToggle}>
-          <span className="name">{name}</span> <span className="summary">{summary}</span>
-        </button>
-      </h3>
-      {open && children}
-    </div>
   )
 }
 

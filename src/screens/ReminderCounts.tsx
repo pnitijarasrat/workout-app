@@ -5,7 +5,7 @@ export function ReminderCounts({ reminders }: { reminders: ReminderCount[] }) {
   if (reminders.length === 0) return <p className="empty">No reminders yet. Add one on the checklist.</p>
   return (
     <>
-      <ol className="counts" aria-label="Reminder counts">
+      <ol className="card counts" aria-label="Reminder counts">
         {reminders.map(({ id, name, since, deleted, tickedCount, rowCount }) => (
           <li key={id}>
             <span className="name">
