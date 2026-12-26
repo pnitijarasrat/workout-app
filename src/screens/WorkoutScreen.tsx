@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   type Answer,
   type BackupNudge,
@@ -13,9 +13,11 @@ import {
   type WorkoutToShow,
 } from '../rules'
 import { formatDaysAway } from './formatDay'
+import { Chevron, OpeningCard, OpeningCards } from './OpeningCards'
 import { type OpenEditor, PlanEditor } from './PlanEditor'
 import { PromptNote } from './PromptNote'
 import { SetSteppers } from './SetSteppers'
+import { Unfold } from './Unfold'
 
 type SetActions = {
   onChangeWeight: (item: ExerciseToShow, number: number, step: 1 | -1) => void
@@ -63,20 +65,25 @@ export function WorkoutScreen({
   onNext,
   ...actions
 }: WorkoutScreenProps) {
+  const [adviceOpen, setAdviceOpen] = useState(false)
   return (
     <>
       <header>
         <h1>{workout.name}</h1>
         <p>{workout.status === 'ended' ? 'Workout complete' : workout.description}</p>
-        {next && (
-          <p className="next">
-            Next: Workout {next.key} {formatDaysAway(next)}
-          </p>
-        )}
+        {/* Always a line here, so the first tick doesn't move the exercises. */}
+        <p className="next">{next ? `Next: Workout ${next.key} ${formatDaysAway(next)}` : 'In progress'}</p>
         {next?.suggestRest && <p>A rest day between workouts is best, but you can train today.</p>}
-        <p className="note">Warm-up: {workout.warmUp}</p>
-        <p className="note">{workout.effortCue}</p>
       </header>
+      <div className="advice">
+        <button type="button" aria-expanded={adviceOpen} onClick={() => setAdviceOpen(!adviceOpen)}>
+          How to train <Chevron />
+        </button>
+        <Unfold open={adviceOpen}>
+          <p>Warm-up: {workout.warmUp}</p>
+          <p>{workout.effortCue}</p>
+        </Unfold>
+      </div>
       {nudge && (
         <div className="prompt" role="group" aria-label="Backup">
           <p>
@@ -107,25 +114,32 @@ export function WorkoutScreen({
           </div>
         </div>
       )}
-      {workout.supersets.map((superset, index) => (
-        <section key={index} aria-labelledby={`superset-${index}`}>
-          <h2 id={`superset-${index}`}>Superset {index + 1}</h2>
-          {superset.map((item) => {
-            const { id } = item.exercise
-            const open = id === openId
-            return (
-              <ExerciseRow
-                key={id}
-                item={item}
-                open={open}
-                scrollRequest={scrollRequest}
-                onToggle={() => onOpen(open ? null : id)}
-                {...actions}
-              />
-            )
-          })}
-        </section>
-      ))}
+      <OpeningCards openId={openId} scrollRequest={scrollRequest}>
+        {workout.supersets.map((superset, index) => (
+          <section key={index} className="superset" aria-labelledby={`superset-${index}`}>
+            <h2 id={`superset-${index}`}>Superset {index + 1}</h2>
+            <div className="pair">
+              {superset.map((item) => {
+                const { id, name } = item.exercise
+                const open = id === openId
+                return (
+                  <OpeningCard
+                    key={id}
+                    id={id}
+                    name={name}
+                    summary={summarise(item.sets)}
+                    aside={<SetDots sets={item.sets} />}
+                    open={open}
+                    onToggle={() => onOpen(open ? null : id)}
+                  >
+                    <ExerciseDetails item={item} {...actions} />
+                  </OpeningCard>
+                )
+              })}
+            </div>
+          </section>
+        ))}
+      </OpeningCards>
       {workout.status === 'in progress' && (
         <button type="button" className="action" onClick={onFinish}>
           Finish workout
@@ -140,32 +154,15 @@ export function WorkoutScreen({
   )
 }
 
-type ExerciseRowProps = SetActions & PlanActions & {
-  item: ExerciseToShow
-  open: boolean
-  scrollRequest: number
-  onToggle: () => void
-}
-
-function ExerciseRow({ item, open, scrollRequest, onToggle, ...actions }: ExerciseRowProps) {
-  const { exercise, sets } = item
-  const row = useRef<HTMLDivElement>(null)
-
-  // A tick or the rest bar can lead to an exercise that is off screen.
-  useEffect(() => {
-    if (open) row.current?.scrollIntoView({ block: 'nearest' })
-  }, [open, scrollRequest])
-
+/** One dot per set, filled once it is logged. */
+function SetDots({ sets }: { sets: SetToShow[] }) {
+  const loggedCount = sets.filter(({ logged }) => logged).length
   return (
-    <div className="exercise" ref={row}>
-      <h3>
-        <button type="button" aria-expanded={open} onClick={onToggle}>
-          <span className="name">{exercise.name}</span>{' '}
-          <span className="summary">{summarise(sets)}</span>
-        </button>
-      </h3>
-      {open && <ExerciseDetails item={item} {...actions} />}
-    </div>
+    <span className="dots" role="img" aria-label={`${loggedCount} of ${sets.length} sets done`}>
+      {sets.map(({ number, logged }) => (
+        <i key={number} className={logged ? 'logged' : undefined} />
+      ))}
+    </span>
   )
 }
 
@@ -209,7 +206,7 @@ type SetRowProps = SetActions & { item: ExerciseToShow; set: SetToShow }
 function SetRow({ item, set, onChangeWeight, onChangeReps, onToggleSet }: SetRowProps) {
   const { number, logged, weightKg, reps } = set
   return (
-    <li>
+    <li className={logged ? 'logged' : undefined}>
       <span className="number">{number}</span>
       <SetSteppers
         weightKg={weightKg}
@@ -234,13 +231,14 @@ function SetRow({ item, set, onChangeWeight, onChangeReps, onToggleSet }: SetRow
 function summarise(sets: SetToShow[]) {
   const next = sets.find(({ logged }) => !logged)
   if (!next) return 'Done'
-  return `${formatTargets(sets)}, ${formatWeight(next.weightKg)}`
+  return `${formatTargets(sets)} · ${formatWeight(next.weightKg)}`
 }
 
-/** Such as "3 × 10-20", or "12/11/11" when the sets differ. */
+/** Such as "3 sets · 10-20 reps", or "12/11/11 reps" when the sets differ. */
 function formatTargets(sets: SetToShow[]) {
   const targets = sets.map(({ target }) => `${target.reps ?? formatRange(target.repRange)}`)
-  return new Set(targets).size === 1 ? `${targets.length} × ${targets[0]}` : targets.join('/')
+  if (new Set(targets).size > 1) return `${targets.join('/')} reps`
+  return `${targets.length} ${targets.length === 1 ? 'set' : 'sets'} · ${targets[0]} reps`
 }
 
 const formatRange = ({ min, max }: RepRange) => `${min}-${max}`

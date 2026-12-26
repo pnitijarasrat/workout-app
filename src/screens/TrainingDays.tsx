@@ -7,7 +7,7 @@ type TrainingDaysProps = { chosen: Weekday[]; onToggle: (day: Weekday) => void }
 export function TrainingDays({ chosen, onToggle }: TrainingDaysProps) {
   const onlyDay = chosen.length === 1 ? chosen[0]! : null
   return (
-    <div className="training-days">
+    <div className="card training-days">
       <WeekdayPicker label="Training days" chosen={chosen} fixed={onlyDay} onToggle={onToggle} />
       <p className="cue">
         {onlyDay

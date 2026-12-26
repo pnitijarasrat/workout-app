@@ -45,23 +45,27 @@ export function SettingsScreen({
       </section>
       <section aria-labelledby="rest-timer">
         <h2 id="rest-timer">Rest timer</h2>
-        <RestSettings settings={settings} {...restActions} />
+        <div className="card">
+          <RestSettings settings={settings} {...restActions} />
+        </div>
       </section>
       <section aria-labelledby="storage">
         <h2 id="storage">Storage</h2>
-        <div className="setting">
-          <span>Your data</span>
-          <span className="status">
-            {storageGranted === null ? 'Checking' : storageGranted ? 'Protected' : 'Not protected'}
-          </span>
+        <div className="card">
+          <div className="setting">
+            <span>Your data</span>
+            <span className="status">
+              {storageGranted === null ? 'Checking' : storageGranted ? 'Protected' : 'Not protected'}
+            </span>
+          </div>
+          {storageGranted !== null && (
+            <p className="cue">
+              {storageGranted
+                ? "The phone won't clear it to save space."
+                : 'The phone has not agreed to keep it, so it could clear it when space runs low.'}
+            </p>
+          )}
         </div>
-        {storageGranted !== null && (
-          <p className="cue">
-            {storageGranted
-              ? "The phone won't clear it to save space."
-              : 'The phone has not agreed to keep it, so it could clear it when space runs low.'}
-          </p>
-        )}
       </section>
       <section aria-labelledby="backup">
         <h2 id="backup">Backup</h2>

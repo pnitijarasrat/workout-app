@@ -19,6 +19,8 @@ async function openAtSix(page: Page) {
 async function tickFirstSet(page: Page) {
   await page.getByRole('button', { name: /Goblet squat/ }).click()
   await setBox(page, 'Goblet squat', 1).click()
+  // A clock moved before the rest shows would run ahead of its countdown.
+  await expect(restBar(page)).toContainText('1:00')
 }
 
 /** Stands in for the phone's speaker, and counts beeps on the page. */

@@ -12,12 +12,13 @@ test('opening the app shows Workout A, and an exercise expands to its cue and se
   await page.goto('./')
 
   await expect(page.getByRole('heading', { name: 'Workout A' })).toBeVisible()
+  await page.getByRole('button', { name: 'How to train' }).click()
   await expect(page.getByText(/^Warm-up:/)).toBeVisible()
   await expect(page.getByText('Stop when you could do only one or two more good reps.')).toBeVisible()
   await expect(page.getByRole('region', { name: /^Superset/ })).toHaveCount(3)
 
   const squat = page.getByRole('button', { name: /Goblet squat/ })
-  await expect(squat).toContainText('3 × 10-20, 10 kg')
+  await expect(squat).toContainText('3 sets · 10-20 reps · 10 kg')
   await expect(page.getByText(/^Hold one dumbbell at your chest/)).toBeHidden()
 
   await squat.click()
@@ -30,6 +31,44 @@ test('opening the app shows Workout A, and an exercise expands to its cue and se
 
   await squat.click()
   await expect(sets).toHaveCount(0)
+})
+
+test('opening an exercise closes the one above without moving the one tapped', async ({ page }) => {
+  // As tall as the installed app, so that the sets fit below it.
+  await page.setViewportSize({ width: 393, height: 800 })
+  await page.goto('./')
+  const raise = page.getByRole('button', { name: /Lateral raise/ })
+  await page.getByRole('button', { name: /Goblet squat/ }).click()
+  await expect(page.getByRole('button', { name: 'Swap' })).toBeInViewport({ ratio: 1 })
+  await page.waitForTimeout(400)
+  await raise.evaluate((button: HTMLElement) => {
+    const main = button.closest('main')!
+    main.scrollTop += button.getBoundingClientRect().top - 150
+  })
+
+  const tops = await raise.evaluate(async (button: HTMLElement) => {
+    const seen = [button.getBoundingClientRect().top]
+    button.click()
+    const end = performance.now() + 500
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame)
+      // What was painted, not a step on the way to it.
+      await new Promise((resolve) => setTimeout(resolve))
+      seen.push(button.getBoundingClientRect().top)
+    }
+    return seen
+  })
+
+  await expect(page.getByRole('list', { name: 'Goblet squat sets' })).toHaveCount(0)
+  await expect(setBox(page, 'Lateral raise', 3)).toBeInViewport({ ratio: 1 })
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2)
+})
+
+test('an exercise opened near the bottom glides up until all of it shows', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: /One-arm row/ }).click()
+  await expect(page.getByRole('button', { name: 'Swap' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: /One-arm row/ })).toBeInViewport({ ratio: 1 })
 })
 
 test('the checklist has its own tab, and coming back keeps the exercise open', async ({ page }) => {
@@ -167,7 +206,7 @@ test('the next time, an exercise shows higher targets and why', async ({ page })
   await page.getByRole('button', { name: 'Finish workout' }).click()
   await page.getByRole('button', { name: 'Go to Workout A' }).click()
 
-  await expect(squat).toContainText('12/11/11, 10 kg')
+  await expect(squat).toContainText('12/11/11 reps · 10 kg')
   await squat.click()
   await expect(page.getByText('One more rep than last time.')).toBeVisible()
   await expect(setRow(page, 'Goblet squat', 1)).toContainText('12 reps')
@@ -304,7 +343,7 @@ test('editing sets and reps applies now, or next time once a set is logged', asy
   await page.getByRole('button', { name: 'More sets' }).click()
   await page.getByRole('button', { name: 'Lower top' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(squat).toContainText('4 × 10-19, 10 kg')
+  await expect(squat).toContainText('4 sets · 10-19 reps · 10 kg')
 
   await setBox(page, 'Goblet squat', 1).click()
   await expect(page.getByRole('list', { name: 'Lateral raise sets' })).toBeVisible()
@@ -459,10 +498,10 @@ test('a stalled exercise offers choices, and going lighter lasts after reopening
   await setRow(page, 'Goblet squat', 1).getByRole('button', { name: 'More weight' }).click()
   await choices.getByRole('button', { name: 'Go to 8 kg' }).click()
   await expect(choices).toBeHidden()
-  await expect(squat).toContainText('3 × 15, 8 kg')
+  await expect(squat).toContainText('3 sets · 15 reps · 8 kg')
 
   await page.reload()
-  await expect(squat).toContainText('3 × 15, 8 kg')
+  await expect(squat).toContainText('3 sets · 15 reps · 8 kg')
   await squat.click()
   await expect(page.getByText('You chose to go 2 kg lighter, with the same reps.')).toBeVisible()
   await expect(choices).toBeHidden()

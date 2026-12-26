@@ -28,7 +28,7 @@ test('a past set is corrected, which changes the next target and lasts after reo
   await page.getByRole('button', { name: 'Finish workout' }).click()
   await page.getByRole('button', { name: 'Go to Workout B' }).click()
   const deadlift = page.getByRole('button', { name: /Romanian deadlift/ })
-  await expect(deadlift).toContainText('9/8-15/8-15, 10 kg')
+  await expect(deadlift).toContainText('9/8-15/8-15 reps · 10 kg')
 
   await openHistory(page)
   await page.getByRole('button', { name: /Workout A.*2 Jan 2026/ }).click()

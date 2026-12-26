@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeEdit, type Edit, type EditPart, type ExerciseId, type ExerciseToShow } from '../rules'
+import { bringIntoView } from '../motion'
 import { Stepper } from './Stepper'
 
 export type OpenEditor = 'swap' | 'edit' | null
@@ -22,7 +23,7 @@ export function PlanEditor({ item, open, onOpen, onSwap, onEdit }: PlanEditorPro
 
   // It opens below the sets, which can be off screen.
   useEffect(() => {
-    if (open) panel.current?.scrollIntoView({ block: 'nearest' })
+    if (open) bringIntoView(panel.current)
   }, [open])
 
   const close = () => onOpen(null)
